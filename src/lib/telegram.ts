@@ -1,4 +1,4 @@
-import { createHmac, timingSafeEqual } from "node:crypto";
+import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 
 /**
  * The bot token is the shared secret between the SPA and the bot: it signs the
@@ -36,7 +36,7 @@ export interface TelegramUser {
  */
 export function signTelegramLink(
   telegramId: bigint | string | number,
-  ttlSeconds = 15 * 60,
+  ttlSeconds = 5 * 60,
 ): string {
   const id = String(telegramId);
   const exp = Math.floor(Date.now() / 1000) + ttlSeconds;
@@ -44,6 +44,11 @@ export function signTelegramLink(
     .update(`link:${id}:${exp}`)
     .digest("hex");
   return `${id}.${exp}.${sig}`;
+}
+
+/** Stable hash of a link token, stored on the profile to make it single-use. */
+export function hashTelegramLink(token: string): string {
+  return createHash("sha256").update(`link-use:${token}`).digest("hex");
 }
 
 export function verifyTelegramLink(token: string): { telegramId: bigint } | null {
@@ -68,7 +73,7 @@ export function verifyTelegramLink(token: string): { telegramId: bigint } | null
  */
 export function verifyTelegramInitData(
   initData: string,
-  maxAgeSeconds = 24 * 60 * 60,
+  maxAgeSeconds = 10 * 60,
 ): TelegramUser | null {
   const token = telegramBotToken();
   if (!token || !initData) return null;

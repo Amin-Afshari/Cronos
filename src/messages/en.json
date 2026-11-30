@@ -206,7 +206,8 @@
     "telegramConnected": "Connected — the bot and this account share one history.",
     "telegramNotConnected": "Not connected. Connect Telegram to sign in on new devices and avoid lockout.",
     "connectTelegram": "Connect Telegram",
-    "telegramConflict": "Telegram is connected, but this browser had another account. You were signed into your Telegram account.",
+    "telegramLinked": "Telegram connected. You can now sign in on other devices from the bot.",
+    "telegramConflict": "That Telegram account already belongs to a different Cronos account, so your current account was kept. Try a different Telegram account or recover the other one.",
     "phone": "Telegram phone number",
     "phoneHint": "The number connected to your Telegram account.",
     "recovery": "Account recovery",
@@ -244,7 +245,8 @@
     "phoneTaken": "That phone number is already in use.",
     "noLinkedTelegram": "No Telegram account is linked to that number. If this is your number, request a recovery code from the Cronos bot with /recover.",
     "telegramUnavailable": "Couldn't reach Telegram. Try again in a moment.",
-    "codeInvalid": "That code is wrong or has expired."
+    "tooManyRequests": "Too many requests. Please wait a minute before trying again.",
+    "codeInvalid": "That code is wrong or has expired. Too many wrong attempts will block it — please request a new one."
   },
   "recovery": {
     "title": "Recover your account",

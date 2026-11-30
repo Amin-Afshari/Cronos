@@ -1,7 +1,9 @@
 "use client";
 
 import { useRouter } from "next/navigation";
+import { useTranslations } from "next-intl";
 import { useEffect } from "react";
+import { toast } from "sonner";
 
 interface TelegramWebApp {
   initData?: string;
@@ -25,6 +27,7 @@ let attempted = false;
  */
 export function TelegramMiniApp() {
   const router = useRouter();
+  const t = useTranslations("settings");
 
   useEffect(() => {
     if (attempted) return;
@@ -43,12 +46,19 @@ export function TelegramMiniApp() {
           headers: { "content-type": "application/json" },
           body: JSON.stringify({ initData }),
         });
-        if (response.ok) router.refresh();
+        const data = (await response.json().catch(() => ({}))) as {
+          error?: string;
+        };
+        if (response.ok) {
+          router.refresh();
+          return;
+        }
+        if (data.error === "telegram_conflict") toast.error(t("telegramConflict"));
       } catch {
         // Offline or blocked — the rest of the app still works anonymously.
       }
     })();
-  }, [router]);
+  }, [router, t]);
 
   return null;
 }

@@ -35,14 +35,16 @@ export async function POST(request: Request) {
   }
 
   const result = await linkTelegramToCurrentUser(user.id);
+
+  // A conflict must never silently switch this browser to another account.
+  if (result.conflict) {
+    return NextResponse.json({ ok: false, error: "telegram_conflict" }, { status: 409 });
+  }
+
   await setSessionForProfile({
     id: result.profileId,
     sessionToken: result.sessionToken,
   });
 
-  return NextResponse.json({
-    ok: true,
-    profileId: result.profileId,
-    conflict: result.conflict ?? false,
-  });
+  return NextResponse.json({ ok: true, profileId: result.profileId });
 }

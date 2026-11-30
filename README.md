@@ -135,11 +135,18 @@ Period anchors are stored as local ISO day strings (`YYYY-MM-DD`). Year, month a
 
 ## Deployment
 
-1. Build with `npm run build` and run `npm start` behind a reverse proxy.
+1. Deploy the web app and bot, then run migrations against the shared database.
 2. Set `DATABASE_URL`; set `TELEGRAM_BOT_TOKEN` only if the bot is deployed too.
-3. Run `npx prisma migrate deploy` against the production database before serving traffic.
-4. Use HTTPS in front of the app if you want Telegram Mini App links to work.
-5. Back up the database — it holds all user data. Cronos does not include an export tool.
+3. Use HTTPS in front of the app if you want Telegram Mini App links to work.
+4. Back up the database — it holds all user data. Cronos does not include an export tool.
+
+### Database migrations
+
+The web app runs `prisma migrate deploy` as part of its Vercel build via
+`vercel.json` (`"buildCommand": "prisma migrate deploy && next build"`), so
+migrations are applied automatically on every production deploy. Local builds
+use `npm run build` (`next build`) and are expected to point at a local database.
+
 
 ## Contributing
 

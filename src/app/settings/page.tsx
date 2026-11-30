@@ -75,6 +75,9 @@ async function SettingsContent({
               <p className="text-muted-foreground text-[11px]">
                 {profile.telegramId ? t("telegramConnected") : t("telegramNotConnected")}
               </p>
+              {telegram === "linked" && (
+                <p className="text-primary mt-1 text-[11px]">{t("telegramLinked")}</p>
+              )}
               {telegram === "conflict" && (
                 <p className="mt-1 text-[11px] text-amber-500">{t("telegramConflict")}</p>
               )}

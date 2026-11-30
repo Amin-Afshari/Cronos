@@ -1,6 +1,11 @@
 import { NextResponse } from "next/server";
-import { linkTelegramToCurrentUser, setSessionForProfile } from "@/lib/session";
-import { verifyTelegramLink } from "@/lib/telegram";
+import { prisma } from "@/lib/prisma";
+import {
+  getOrCreateTelegramProfile,
+  linkTelegramToCurrentUser,
+  setSessionForProfile,
+} from "@/lib/session";
+import { hashTelegramLink, verifyTelegramLink } from "@/lib/telegram";
 
 function errorPage(message: string, status: number) {
   const html = `<!doctype html>
@@ -19,7 +24,7 @@ h1{font-size:20px;font-weight:600;margin:0 0 8px}p{color:#a8a29e;margin:0}a{colo
 /**
  * Connects the Telegram account that requested the link to the Cronos
  * profile in this browser. The bot sends this URL from /link; the signature
- * expires in 15 minutes.
+ * expires in 5 minutes and the link can only be used once.
  */
 export async function GET(request: Request) {
   const token = new URL(request.url).searchParams.get("t") ?? "";
@@ -32,15 +37,39 @@ export async function GET(request: Request) {
   }
 
   try {
+    // Claim the token atomically so the same link cannot be replayed.
+    const hash = hashTelegramLink(token);
+    const telegramProfile = await getOrCreateTelegramProfile({
+      telegramId: verified.telegramId,
+    });
+    const claimed = await prisma.profile.updateMany({
+      where: {
+        id: telegramProfile.id,
+        OR: [{ linkTokenHash: null }, { linkTokenHash: { not: hash } }],
+      },
+      data: { linkTokenHash: hash },
+    });
+    if (claimed.count === 0) {
+      return errorPage("This link was already used. Send /link to the bot again.", 400);
+    }
+
     const result = await linkTelegramToCurrentUser(verified.telegramId);
+
+    // A conflict must never switch the browser to a different account.
+    if (result.conflict) {
+      return NextResponse.redirect(new URL("/settings?telegram=conflict", request.url));
+    }
+
     await setSessionForProfile({
       id: result.profileId,
       sessionToken: result.sessionToken,
     });
-    const target = result.conflict
-      ? "/settings?telegram=conflict"
-      : "/settings?telegram=linked";
-    return NextResponse.redirect(new URL(target, request.url));
+    // The adopted profile may differ from the one that claimed the token.
+    await prisma.profile.update({
+      where: { id: result.profileId },
+      data: { linkTokenHash: hash },
+    });
+    return NextResponse.redirect(new URL("/settings?telegram=linked", request.url));
   } catch {
     return errorPage("Linking failed. Please send /link to the bot and try again.", 500);
   }

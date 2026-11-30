@@ -265,13 +265,14 @@ export async function linkTelegramToCurrentUser(telegramId: bigint): Promise<Lin
       };
     }
 
-    // Both profiles have data. Avoid destructive merge; prefer the established
-    // Telegram profile for sign-in.
+    // Both profiles have data. Never switch the browser to the other account:
+    // that would let anyone with a crafted /link token take over a session.
+    // Keep the current profile and let the caller surface a conflict.
     return {
-      profileId: telegramProfile.id,
-      sessionToken: telegramProfile.sessionToken,
+      profileId: current.id,
+      sessionToken: current.sessionToken,
       merged: false,
-      adopted: true,
+      adopted: false,
       conflict: true,
     };
   }

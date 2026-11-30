@@ -26,6 +26,12 @@ model Profile {
   recoveryCodeExpiresAt DateTime?
   /** Telegram chat that proved phone ownership during bot-assisted recovery. */
   recoveryTelegramId   BigInt?
+  /** Failed recovery-code attempts since the last valid request. */
+  recoveryAttempts     Int       @default(0)
+  /** Throttles new code requests per profile. */
+  recoveryRequestedAt  DateTime?
+  /** Hash of the last consumed /link token, so a link works only once. */
+  linkTokenHash        String?
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @updatedAt
 
