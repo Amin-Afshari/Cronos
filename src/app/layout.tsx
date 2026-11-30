@@ -63,10 +63,33 @@ const iranSans = localFont({
   display: "swap",
 });
 
+const title = "Cronos — The Seasons of Your Life";
+const description =
+  "Name the seasons of your life. Track disciplines, todos, and experiences across weeks, months, and years — and see the time you have left.";
+
+/** Absolute base URL for social-share metadata. Set NEXT_PUBLIC_SITE_URL on Vercel. */
+const metadataBase = process.env.NEXT_PUBLIC_SITE_URL
+  ? new URL(process.env.NEXT_PUBLIC_SITE_URL)
+  : process.env.VERCEL_URL
+    ? new URL(`https://${process.env.VERCEL_URL}`)
+    : new URL("http://localhost:3000");
+
 export const metadata: Metadata = {
-  title: "Cronos — The Seasons of Your Life",
-  description:
-    "Name the seasons of your life. Track disciplines, todos, and experiences across weeks, months, and years — and see the time you have left.",
+  metadataBase,
+  title,
+  description,
+  applicationName: "Cronos",
+  openGraph: {
+    type: "website",
+    siteName: "Cronos",
+    title,
+    description,
+  },
+  twitter: {
+    card: "summary_large_image",
+    title,
+    description,
+  },
 };
 
 /**
