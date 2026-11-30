@@ -147,7 +147,6 @@ The web app runs `prisma migrate deploy` as part of its Vercel build via
 migrations are applied automatically on every production deploy. Local builds
 use `npm run build` (`next build`) and are expected to point at a local database.
 
-
 ## Contributing
 
 Issues and pull requests are welcome.
