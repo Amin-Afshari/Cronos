@@ -40,5 +40,9 @@ export async function POST(request: Request) {
     sessionToken: result.sessionToken,
   });
 
-  return NextResponse.json({ ok: true, profileId: result.profileId, conflict: result.conflict ?? false });
+  return NextResponse.json({
+    ok: true,
+    profileId: result.profileId,
+    conflict: result.conflict ?? false,
+  });
 }

@@ -1,9 +1,9 @@
+import { ExternalLinkIcon } from "lucide-react";
 import { io } from "next/cache";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import { Suspense } from "react";
-import { ExternalLinkIcon } from "lucide-react";
 import { ClockSpinner } from "@/components/clock-spinner";
 import { LanguageToggle } from "@/components/language-toggle";
 import { ProfileForm } from "@/components/settings/profile-form";
@@ -76,7 +76,7 @@ async function SettingsContent({
                 {profile.telegramId ? t("telegramConnected") : t("telegramNotConnected")}
               </p>
               {telegram === "conflict" && (
-                <p className="text-amber-500 mt-1 text-[11px]">{t("telegramConflict")}</p>
+                <p className="mt-1 text-[11px] text-amber-500">{t("telegramConflict")}</p>
               )}
               {!profile.telegramId && botUrl && (
                 <a

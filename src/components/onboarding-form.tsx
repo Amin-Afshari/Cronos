@@ -1,8 +1,8 @@
 "use client";
 
 import { CalendarIcon, FlameIcon, UserIcon } from "lucide-react";
-import { useTranslations } from "next-intl";
 import Link from "next/link";
+import { useTranslations } from "next-intl";
 import { useActionState, useState } from "react";
 import { createProfile } from "@/actions/profile";
 import { ClockSpinner } from "@/components/clock-spinner";
@@ -91,7 +91,10 @@ export function OnboardingForm() {
         <div className="space-y-1 text-sm">
           <p className="text-destructive">{tError(state.error)}</p>
           {state.error === "phoneTaken" && (
-            <Link href={`/recover?phone=${encodeURIComponent(phone)}`} className="text-primary hover:underline">
+            <Link
+              href={`/recover?phone=${encodeURIComponent(phone)}`}
+              className="text-primary hover:underline"
+            >
               {t("recoverAccount")}
             </Link>
           )}

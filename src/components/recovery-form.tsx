@@ -1,8 +1,8 @@
 "use client";
 
+import { useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import type { FormEvent } from "react";
-import { useSearchParams } from "next/navigation";
 import { useActionState, useEffect, useState } from "react";
 import { requestRecoveryCode, verifyRecoveryCode } from "@/actions/recovery";
 import { ClockSpinner } from "@/components/clock-spinner";

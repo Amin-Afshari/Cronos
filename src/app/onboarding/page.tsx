@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import { Suspense } from "react";
@@ -32,9 +31,6 @@ export default function OnboardingPage() {
       >
         <OnboardingGate />
       </Suspense>
-      <p className="text-muted-foreground text-xs">
-        <OnboardingRecoveryLink />
-      </p>
     </div>
   );
 }
@@ -48,13 +44,4 @@ async function OnboardingGate() {
   const profile = await getCurrentProfile();
   if (profile) redirect("/");
   return <OnboardingForm />;
-}
-
-async function OnboardingRecoveryLink() {
-  const tOnboarding = await getTranslations("onboarding");
-  return (
-    <Link href="/recover" prefetch={false} className="text-primary hover:underline">
-      {tOnboarding("recoverLink")}
-    </Link>
-  );
 }

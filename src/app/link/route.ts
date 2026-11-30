@@ -37,7 +37,9 @@ export async function GET(request: Request) {
       id: result.profileId,
       sessionToken: result.sessionToken,
     });
-    const target = result.conflict ? "/settings?telegram=conflict" : "/settings?telegram=linked";
+    const target = result.conflict
+      ? "/settings?telegram=conflict"
+      : "/settings?telegram=linked";
     return NextResponse.redirect(new URL(target, request.url));
   } catch {
     return errorPage("Linking failed. Please send /link to the bot and try again.", 500);
