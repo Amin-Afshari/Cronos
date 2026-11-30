@@ -20,10 +20,12 @@ model Profile {
   telegramId    BigInt?   @unique
   sessionToken  String?   @unique
   locale        String    @default("en") // en | fa — used by the Telegram bot
-  /** Optional, E.164 — lets a returning visitor find their profile again. */
+  /** Optional, E.164 ? recovery-only for accounts not linked to Telegram. */
   phone                String?   @unique
   recoveryCodeHash     String?
   recoveryCodeExpiresAt DateTime?
+  /** Telegram chat that proved phone ownership during bot-assisted recovery. */
+  recoveryTelegramId   BigInt?
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @updatedAt
 

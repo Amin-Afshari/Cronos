@@ -20,21 +20,28 @@ export async function requestRecoveryCode(phoneInput: string): Promise<Result> {
   if (!phone) return { ok: false, error: "phoneInvalid" };
 
   const profile = await prisma.profile.findUnique({ where: { phone } });
-  if (!profile?.telegramId) return { ok: false, error: "noLinkedTelegram" };
+  if (!profile) return { ok: false, error: "noLinkedTelegram" };
 
-  const code = newRecoveryCode();
-  await prisma.profile.update({
-    where: { id: profile.id },
-    data: {
-      recoveryCodeHash: hashRecoveryCode(code, phone),
-      recoveryCodeExpiresAt: recoveryCodeTtl(),
-    },
-  });
+  // Existing linked accounts recover through their linked Telegram chat.
+  if (profile.telegramId) {
+    const code = newRecoveryCode();
+    await prisma.profile.update({
+      where: { id: profile.id },
+      data: {
+        recoveryCodeHash: hashRecoveryCode(code, phone),
+        recoveryCodeExpiresAt: recoveryCodeTtl(),
+        recoveryTelegramId: null,
+      },
+    });
 
-  if (!(await sendTelegramCode(profile.telegramId, code))) {
-    return { ok: false, error: "telegramUnavailable" };
+    if (!(await sendTelegramCode(profile.telegramId, code))) {
+      return { ok: false, error: "telegramUnavailable" };
+    }
+    return { ok: true };
   }
-  return { ok: true };
+
+  // No Telegram linked: user must request code from bot via /recover <phone>.
+  return { ok: false, error: "noLinkedTelegram" };
 }
 
 /** Step two: exchange the code for this browser's session. */
@@ -55,11 +62,26 @@ export async function verifyRecoveryCode(
     return { ok: false, error: "codeInvalid" };
   }
 
-  await prisma.profile.update({
+  const updateData: {
+    recoveryCodeHash: null;
+    recoveryCodeExpiresAt: null;
+    recoveryTelegramId: null;
+    telegramId?: bigint;
+  } = {
+    recoveryCodeHash: null,
+    recoveryCodeExpiresAt: null,
+    recoveryTelegramId: null,
+  };
+  // Bot-assisted recovery proves control of this Telegram chat; link it.
+  if (!profile.telegramId && profile.recoveryTelegramId) {
+    updateData.telegramId = profile.recoveryTelegramId;
+  }
+
+  const updated = await prisma.profile.update({
     where: { id: profile.id },
-    data: { recoveryCodeHash: null, recoveryCodeExpiresAt: null },
+    data: updateData,
   });
-  await setSessionForProfile(profile);
+  await setSessionForProfile(updated);
   revalidatePath("/", "layout");
   redirect("/");
 }

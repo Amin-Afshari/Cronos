@@ -204,17 +204,25 @@ export interface LinkResult {
   merged: boolean;
   /** The Telegram profile was the real one; the session moved onto it. */
   adopted: boolean;
+  /** Both profiles had data; no destructive merge was performed. */
+  conflict?: boolean;
+}
+
+function hasProfileData(profile: {
+  name: string;
+  phone: string | null;
+  birthDate: Date;
+}) {
+  return Boolean(profile.name || profile.phone);
 }
 
 /**
  * Attach a Telegram account to the profile in the current browser session.
  *
- * The bot may already have created a placeholder profile for this chat. If the
- * web profile is still blank, the Telegram one wins (it may already have a name
- * and history). Otherwise the Telegram rows are folded into the web profile so
- * nothing recorded in the chat is lost.
- *
- * Call only from a Route Handler / Action (it mutates and may delete a row).
+ * If this browser is anonymous/blank and Telegram already belongs to an
+ * existing profile, sign the browser into that Telegram profile. This is the
+ * key cross-device sign-in path. When both profiles have real user data, do not
+ * silently merge; report a conflict for explicit resolution.
  */
 export async function linkTelegramToCurrentUser(telegramId: bigint): Promise<LinkResult> {
   const currentId = await getCurrentUserId();
@@ -224,8 +232,11 @@ export async function linkTelegramToCurrentUser(telegramId: bigint): Promise<Lin
   const telegramProfile = await getProfileByTelegramId(telegramId);
 
   if (telegramProfile && telegramProfile.id !== current.id) {
-    if (!current.name && telegramProfile.name) {
-      // Nothing of value in the browser profile — use the Telegram one.
+    const currentHasData = hasProfileData(current);
+    const telegramHasData = hasProfileData(telegramProfile);
+
+    // A blank browser session should sign into the existing Telegram account.
+    if (!currentHasData) {
       await foldRowsInto(current.id, telegramProfile.id);
       await prisma.profile.delete({ where: { id: current.id } });
       return {
@@ -236,20 +247,32 @@ export async function linkTelegramToCurrentUser(telegramId: bigint): Promise<Lin
       };
     }
 
-    // Keep the web profile, fold the bot's data into it, drop the placeholder.
-    await foldRowsInto(telegramProfile.id, current.id);
-    await prisma.$transaction([
-      prisma.profile.delete({ where: { id: telegramProfile.id } }),
-      prisma.profile.update({
-        where: { id: current.id },
-        data: { telegramId },
-      }),
-    ]);
+    // Telegram profile is only a bot placeholder; fold it into current web profile.
+    if (!telegramHasData) {
+      await foldRowsInto(telegramProfile.id, current.id);
+      await prisma.$transaction([
+        prisma.profile.delete({ where: { id: telegramProfile.id } }),
+        prisma.profile.update({
+          where: { id: current.id },
+          data: { telegramId },
+        }),
+      ]);
+      return {
+        profileId: current.id,
+        sessionToken: current.sessionToken,
+        merged: true,
+        adopted: false,
+      };
+    }
+
+    // Both profiles have data. Avoid destructive merge; prefer the established
+    // Telegram profile for sign-in.
     return {
-      profileId: current.id,
-      sessionToken: current.sessionToken,
-      merged: true,
-      adopted: false,
+      profileId: telegramProfile.id,
+      sessionToken: telegramProfile.sessionToken,
+      merged: false,
+      adopted: true,
+      conflict: true,
     };
   }
 

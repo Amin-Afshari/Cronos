@@ -3,6 +3,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import { Suspense } from "react";
+import { ExternalLinkIcon } from "lucide-react";
 import { ClockSpinner } from "@/components/clock-spinner";
 import { LanguageToggle } from "@/components/language-toggle";
 import { ProfileForm } from "@/components/settings/profile-form";
@@ -22,20 +23,31 @@ export async function generateMetadata() {
   return { title: `${t("title")} — Cronos` };
 }
 
-export default function SettingsPage() {
+export default function SettingsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ telegram?: string }>;
+}) {
   return (
     <Suspense fallback={<SettingsSkeleton />}>
-      <SettingsContent />
+      <SettingsContent searchParams={searchParams} />
     </Suspense>
   );
 }
 
-async function SettingsContent() {
+async function SettingsContent({
+  searchParams,
+}: {
+  searchParams: Promise<{ telegram?: string }>;
+}) {
   await io();
 
   const profile = await getCurrentProfile();
   if (!profile) redirect("/onboarding");
   const t = await getTranslations("settings");
+  const { telegram } = await searchParams;
+  const botUsername = process.env.NEXT_PUBLIC_TELEGRAM_BOT_USERNAME?.replace(/^@/, "");
+  const botUrl = botUsername ? `https://t.me/${botUsername}?start=link` : null;
 
   return (
     <div className="flex flex-col gap-6 py-8">
@@ -63,6 +75,19 @@ async function SettingsContent() {
               <p className="text-muted-foreground text-[11px]">
                 {profile.telegramId ? t("telegramConnected") : t("telegramNotConnected")}
               </p>
+              {telegram === "conflict" && (
+                <p className="text-amber-500 mt-1 text-[11px]">{t("telegramConflict")}</p>
+              )}
+              {!profile.telegramId && botUrl && (
+                <a
+                  href={botUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-primary mt-2 inline-flex items-center gap-1 text-xs hover:underline"
+                >
+                  {t("connectTelegram")} <ExternalLinkIcon className="size-3" />
+                </a>
+              )}
             </div>
             <span
               className={`mt-1 size-2.5 shrink-0 rounded-none ${

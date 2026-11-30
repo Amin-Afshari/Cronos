@@ -2,7 +2,8 @@
 
 import { useTranslations } from "next-intl";
 import type { FormEvent } from "react";
-import { useActionState, useState } from "react";
+import { useSearchParams } from "next/navigation";
+import { useActionState, useEffect, useState } from "react";
 import { requestRecoveryCode, verifyRecoveryCode } from "@/actions/recovery";
 import { ClockSpinner } from "@/components/clock-spinner";
 import { PhoneInput } from "@/components/phone-input";
@@ -15,10 +16,16 @@ type State = { ok: false; error: string } | null;
 export function RecoveryForm() {
   const t = useTranslations("recovery");
   const tError = useTranslations("errors");
+  const searchParams = useSearchParams();
   const [phone, setPhone] = useState("");
   const [sent, setSent] = useState(false);
   const [busy, setBusy] = useState(false);
   const [requestError, setRequestError] = useState<string | null>(null);
+
+  useEffect(() => {
+    const prefill = searchParams.get("phone");
+    if (prefill) setPhone(prefill);
+  }, [searchParams]);
   const [verifyState, verifyAction, verifying] = useActionState<State, FormData>(
     async (_prev, formData) => {
       const res = await verifyRecoveryCode(
@@ -49,7 +56,26 @@ export function RecoveryForm() {
           <p className="text-muted-foreground text-xs">{t("phoneHint")}</p>
         </div>
         {requestError && (
-          <p className="text-destructive text-sm">{tError(requestError)}</p>
+          <div className="text-destructive space-y-2 text-sm">
+            <p>{tError(requestError)}</p>
+            {requestError === "noLinkedTelegram" && (
+              <p className="text-muted-foreground">
+                {t("noLinkedHint")}{" "}
+                {process.env.NEXT_PUBLIC_TELEGRAM_BOT_USERNAME ? (
+                  <a
+                    href={`https://t.me/${process.env.NEXT_PUBLIC_TELEGRAM_BOT_USERNAME.replace(/^@/, "")}?start=recover`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-primary hover:underline"
+                  >
+                    @{process.env.NEXT_PUBLIC_TELEGRAM_BOT_USERNAME.replace(/^@/, "")}
+                  </a>
+                ) : (
+                  <code className="bg-muted rounded px-1 py-0.5 text-xs">/recover</code>
+                )}
+              </p>
+            )}
+          </div>
         )}
         <Button
           type="submit"

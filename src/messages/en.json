@@ -19,7 +19,10 @@
     "lifespan": "How long do you expect to live?",
     "lifespanHint": "Years your calendar will span. The global average is ~73 — many people plan with 80–90. You can change this anytime in settings.",
     "begin": "Begin",
-    "saving": "Opening your calendar…"
+    "saving": "Opening your calendar…",
+    "haveAccount": "Already have an account?",
+    "signIn": "Recover / sign in",
+    "recoverAccount": "Recover this account"
   },
   "common": {
     "save": "Save",
@@ -201,7 +204,9 @@
     "language": "Language",
     "telegram": "Telegram",
     "telegramConnected": "Connected — the bot and this account share one history.",
-    "telegramNotConnected": "Not connected. Send /link to the bot to attach this account.",
+    "telegramNotConnected": "Not connected. Connect Telegram to sign in on new devices and avoid lockout.",
+    "connectTelegram": "Connect Telegram",
+    "telegramConflict": "Telegram is connected, but this browser had another account. You were signed into your Telegram account.",
     "phone": "Telegram phone number",
     "phoneHint": "The number connected to your Telegram account.",
     "recovery": "Account recovery",
@@ -237,7 +242,7 @@
     "nameEmpty": "Name cannot be empty.",
     "phoneInvalid": "Enter a valid international phone number.",
     "phoneTaken": "That phone number is already in use.",
-    "noLinkedTelegram": "No Telegram account is linked to that number.",
+    "noLinkedTelegram": "No Telegram account is linked to that number. If this is your number, request a recovery code from the Cronos bot with /recover.",
     "telegramUnavailable": "Couldn't reach Telegram. Try again in a moment.",
     "codeInvalid": "That code is wrong or has expired."
   },
@@ -247,8 +252,9 @@
     "phone": "Telegram phone number",
     "phoneHint": "The number connected to your Telegram account.",
     "send": "Send code",
-    "codeSent": "Check Telegram for your code. It expires in 10 minutes.",
+    "codeSent": "Check Telegram for your code. It expires in 10 minutes. If no Telegram is linked, request a code from the bot with /recover.",
     "code": "6-digit code",
+    "noLinkedHint": "No Telegram linked to this account. In the Cronos bot, send:",
     "back": "Back",
     "restore": "Restore my data",
     "newHere": "New here? Start onboarding"
