@@ -32,7 +32,7 @@ export async function requestRecoveryCode(phoneInput: string): Promise<Result> {
   if (!phone) return { ok: false, error: "phoneInvalid" };
 
   const profile = await prisma.profile.findUnique({ where: { phone } });
-  if (!profile) return { ok: false, error: "noLinkedTelegram" };
+  if (!profile) return { ok: false, error: "noAccount" };
   if (
     profile.recoveryRequestedAt &&
     Date.now() - profile.recoveryRequestedAt.getTime() < REQUEST_COOLDOWN_MS
@@ -60,8 +60,9 @@ export async function requestRecoveryCode(phoneInput: string): Promise<Result> {
     return { ok: true };
   }
 
-  // No Telegram linked: user must request code from bot via /recover <phone>.
-  return { ok: false, error: "noLinkedTelegram" };
+  // No Telegram linked: the code comes from the bot, which verifies the phone
+  // through Telegram contact sharing. The web page explains that flow.
+  return { ok: false, error: "needsBot" };
 }
 
 /** Step two: exchange the code for this browser's session. */

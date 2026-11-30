@@ -14,7 +14,7 @@ export default async function RecoveryPage() {
   return (
     <div className="mx-auto flex max-w-sm flex-col gap-6 py-12">
       <Link
-        href="/settings"
+        href="/"
         prefetch={false}
         className="text-muted-foreground hover:text-foreground inline-flex w-fit items-center gap-1.5 text-xs transition-colors"
       >
