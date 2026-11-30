@@ -1,0 +1,123 @@
+import { createHmac, timingSafeEqual } from "node:crypto";
+
+/**
+ * The bot token is the shared secret between the SPA and the bot: it signs the
+ * "connect this account" links the bot sends, and it authenticates the
+ * `initData` Telegram hands to a Mini App.
+ */
+export function telegramBotToken(): string {
+  return process.env.TELEGRAM_BOT_TOKEN ?? process.env.BOT_TOKEN ?? "";
+}
+
+export function isTelegramConfigured(): boolean {
+  return telegramBotToken().length > 0;
+}
+
+function safeEqualHex(a: string, b: string): boolean {
+  if (a.length !== b.length) return false;
+  const left = Buffer.from(a, "hex");
+  const right = Buffer.from(b, "hex");
+  return left.length === right.length && timingSafeEqual(left, right);
+}
+
+export interface TelegramUser {
+  id: bigint;
+  firstName?: string;
+  lastName?: string;
+  username?: string;
+  languageCode?: string;
+}
+
+/**
+ * Sign a one-time link the bot can hand to a browser:
+ *   https://app/link?t=<telegramId>.<exp>.<hmac>
+ * Short-lived by default; the signature covers the expiry so it cannot be
+ * stretched, and the bot token never leaves the server.
+ */
+export function signTelegramLink(
+  telegramId: bigint | string | number,
+  ttlSeconds = 15 * 60,
+): string {
+  const id = String(telegramId);
+  const exp = Math.floor(Date.now() / 1000) + ttlSeconds;
+  const sig = createHmac("sha256", telegramBotToken())
+    .update(`link:${id}:${exp}`)
+    .digest("hex");
+  return `${id}.${exp}.${sig}`;
+}
+
+export function verifyTelegramLink(token: string): { telegramId: bigint } | null {
+  const secret = telegramBotToken();
+  if (!secret || !token) return null;
+
+  const [id, exp, sig] = token.split(".");
+  if (!id || !exp || !sig || !/^\d+$/.test(id) || !/^\d+$/.test(exp)) return null;
+  if (Number(exp) < Math.floor(Date.now() / 1000)) return null;
+
+  const expected = createHmac("sha256", secret).update(`link:${id}:${exp}`).digest("hex");
+  if (!safeEqualHex(expected, sig)) return null;
+
+  return { telegramId: BigInt(id) };
+}
+
+/**
+ * Validate the `initData` string Telegram WebApp injects into a Mini App.
+ * https://core.telegram.org/bots/webapps#validating-data-received-via-the-mini-app
+ *
+ * Returns null on any mismatch, stale payload, or missing configuration.
+ */
+export function verifyTelegramInitData(
+  initData: string,
+  maxAgeSeconds = 24 * 60 * 60,
+): TelegramUser | null {
+  const token = telegramBotToken();
+  if (!token || !initData) return null;
+
+  const params = new URLSearchParams(initData);
+  const hash = params.get("hash");
+  if (!hash) return null;
+  params.delete("hash");
+
+  const dataCheckString = [...params.entries()]
+    .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+    .map(([key, value]) => `${key}=${value}`)
+    .join("\n");
+
+  const secretKey = createHmac("sha256", "WebAppData").update(token).digest();
+  const computed = createHmac("sha256", secretKey).update(dataCheckString).digest("hex");
+  if (!safeEqualHex(computed, hash)) return null;
+
+  const authDate = Number(params.get("auth_date") ?? "0");
+  if (!authDate) return null;
+  if (Math.abs(Math.floor(Date.now() / 1000) - authDate) > maxAgeSeconds) return null;
+
+  const raw = params.get("user");
+  if (!raw) return null;
+
+  let user: {
+    id?: number;
+    first_name?: string;
+    last_name?: string;
+    username?: string;
+    language_code?: string;
+  };
+  try {
+    user = JSON.parse(raw);
+  } catch {
+    return null;
+  }
+  if (typeof user.id !== "number") return null;
+
+  return {
+    id: BigInt(user.id),
+    firstName: user.first_name,
+    lastName: user.last_name,
+    username: user.username,
+    languageCode: user.language_code,
+  };
+}
+
+/** Display name from a Telegram user object. */
+export function telegramDisplayName(user: TelegramUser): string {
+  return [user.firstName, user.lastName].filter(Boolean).join(" ").trim();
+}

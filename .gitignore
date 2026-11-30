@@ -39,3 +39,10 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+dev.log
+src/generated/prisma/
+
+# local AI/tool scratch data
+.workbuddy-ai/
+.qodo/

@@ -1,26 +1,761 @@
 @import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
+@custom-variant dark (&:is(.dark *));
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --font-sans: var(--font-sans);
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --font-heading: var(--font-display);
+  --color-sidebar-ring: var(--sidebar-ring);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar: var(--sidebar);
+  --color-chart-5: var(--chart-5);
+  --color-chart-4: var(--chart-4);
+  --color-chart-3: var(--chart-3);
+  --color-chart-2: var(--chart-2);
+  --color-chart-1: var(--chart-1);
+  --color-ring: var(--ring);
+  --color-input: var(--input);
+  --color-border: var(--border);
+  --color-destructive: var(--destructive);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent: var(--accent);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-muted: var(--muted);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary: var(--secondary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary: var(--primary);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-popover: var(--popover);
+  --color-card-foreground: var(--card-foreground);
+  --color-card: var(--card);
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
+  --radius-3xl: calc(var(--radius) * 2.2);
+  --radius-4xl: calc(var(--radius) * 2.6);
+  --animate-rise: cronos-rise 0.7s cubic-bezier(0.22, 1, 0.36, 1) both;
+  --animate-breathe: cronos-breathe 4s ease-in-out infinite;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+:root {
+  --background: oklch(0.07 0.015 255);
+  --foreground: oklch(0.93 0.01 250);
+  --card: oklch(0.11 0.02 255);
+  --card-foreground: oklch(0.93 0.01 250);
+  --popover: oklch(0.13 0.02 255);
+  --popover-foreground: oklch(0.94 0.01 250);
+  --primary: oklch(0.78 0.13 235);
+  --primary-foreground: oklch(0.12 0.04 255);
+  --secondary: oklch(0.16 0.025 255);
+  --secondary-foreground: oklch(0.92 0.01 250);
+  --muted: oklch(0.15 0.02 255);
+  --muted-foreground: oklch(0.68 0.03 250);
+  --accent: oklch(0.18 0.04 250);
+  --accent-foreground: oklch(0.95 0.01 250);
+  --destructive: oklch(0.65 0.19 25);
+  --border: oklch(0.78 0.13 235 / 12%);
+  --input: oklch(0.78 0.13 235 / 16%);
+  --ring: oklch(0.78 0.13 235 / 45%);
+  --chart-1: oklch(0.78 0.13 235);
+  --chart-2: oklch(0.7 0.1 220);
+  --chart-3: oklch(0.58 0.09 265);
+  --chart-4: oklch(0.45 0.06 255);
+  --chart-5: oklch(0.32 0.04 255);
+  --radius: 0rem;
+  --sidebar: oklch(0.1 0.02 255);
+  --sidebar-foreground: oklch(0.93 0.01 250);
+  --sidebar-primary: oklch(0.78 0.13 235);
+  --sidebar-primary-foreground: oklch(0.12 0.04 255);
+  --sidebar-accent: oklch(0.16 0.025 255);
+  --sidebar-accent-foreground: oklch(0.92 0.01 250);
+  --sidebar-border: oklch(0.78 0.13 235 / 12%);
+  --sidebar-ring: oklch(0.78 0.13 235 / 45%);
+}
+
+.dark {
+  --background: oklch(0.07 0.015 255);
+  --foreground: oklch(0.93 0.01 250);
+  --card: oklch(0.11 0.02 255);
+  --card-foreground: oklch(0.93 0.01 250);
+  --popover: oklch(0.13 0.02 255);
+  --popover-foreground: oklch(0.94 0.01 250);
+  --primary: oklch(0.78 0.13 235);
+  --primary-foreground: oklch(0.12 0.04 255);
+  --secondary: oklch(0.16 0.025 255);
+  --secondary-foreground: oklch(0.92 0.01 250);
+  --muted: oklch(0.15 0.02 255);
+  --muted-foreground: oklch(0.68 0.03 250);
+  --accent: oklch(0.18 0.04 250);
+  --accent-foreground: oklch(0.95 0.01 250);
+  --destructive: oklch(0.65 0.19 25);
+  --border: oklch(0.78 0.13 235 / 12%);
+  --input: oklch(0.78 0.13 235 / 16%);
+  --ring: oklch(0.78 0.13 235 / 45%);
+  --chart-1: oklch(0.78 0.13 235);
+  --chart-2: oklch(0.7 0.1 220);
+  --chart-3: oklch(0.58 0.09 265);
+  --chart-4: oklch(0.45 0.06 255);
+  --chart-5: oklch(0.32 0.04 255);
+  --sidebar: oklch(0.1 0.02 255);
+  --sidebar-foreground: oklch(0.93 0.01 250);
+  --sidebar-primary: oklch(0.78 0.13 235);
+  --sidebar-primary-foreground: oklch(0.12 0.04 255);
+  --sidebar-accent: oklch(0.16 0.025 255);
+  --sidebar-accent-foreground: oklch(0.92 0.01 250);
+  --sidebar-border: oklch(0.78 0.13 235 / 12%);
+  --sidebar-ring: oklch(0.78 0.13 235 / 45%);
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  body {
+    @apply bg-background text-foreground;
+    background-image: radial-gradient(
+      1100px 500px at 50% -180px,
+      oklch(0.78 0.13 235 / 8%),
+      transparent 65%
+    );
+    background-attachment: fixed;
+  }
+  html {
+    @apply font-sans;
+    color-scheme: dark;
+  }
+  ::selection {
+    background: oklch(0.78 0.13 235 / 30%);
   }
 }
 
-body {
+/* Persian: Iran Sans takes over for body copy and headings. Unlayered so it
+   wins over Tailwind's font utilities. */
+html[lang="fa"] body,
+html[lang="fa"] .font-heading {
+  font-family: var(--font-iran), var(--font-sans), sans-serif;
+}
+
+html[lang="fa"] .font-heading {
+  letter-spacing: normal;
+}
+
+/* The brand wordmark keeps its display face and spacing in both locales. */
+.brand-word,
+html[lang="fa"] .brand-word {
+  font-family: var(--font-display), var(--font-sans), sans-serif;
+}
+
+/* Persian glyphs sit tall and deep; the Latin defaults leave the lines
+   practically touching. Loosen every text size one notch and give Persian
+   copy a comfortable leading. */
+html[lang="fa"] body {
+  line-height: 1.85;
+}
+
+html[lang="fa"] body p,
+html[lang="fa"] body li,
+html[lang="fa"] body dd,
+html[lang="fa"] body dt {
+  line-height: 2;
+}
+
+html[lang="fa"] .leading-snug {
+  line-height: 1.7;
+}
+
+html[lang="fa"] .leading-tight {
+  line-height: 1.45;
+}
+
+html[lang="fa"] .font-heading {
+  line-height: 1.5;
+}
+
+html[lang="fa"] h1.font-heading {
+  line-height: 1.35;
+}
+
+/* ---------------------------------------------------------------------------
+   Motion system. Everything is CSS-only so Server Components can use it, and
+   all of it collapses to a static state for reduced-motion users.
+   --------------------------------------------------------------------------- */
+
+@keyframes cronos-rise {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 10px, 0) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* Dashboard cards slide in from the direction the user browsed. */
+@keyframes cronos-card-in {
+  from {
+    opacity: 0;
+    transform: translate3d(var(--card-swap-x, 14px), 0, 0);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.card-swap-in {
+  animation: cronos-card-in 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes cronos-ring-fill {
+  to {
+    stroke-dashoffset: var(--ring-offset);
+  }
+}
+
+@keyframes cronos-current {
+  0%,
+  100% {
+    box-shadow:
+      0 0 0 2px var(--background),
+      0 0 0 3.5px var(--primary),
+      0 0 10px 1px oklch(0.78 0.13 235 / 45%);
+  }
+  50% {
+    box-shadow:
+      0 0 0 2px var(--background),
+      0 0 0 4.5px var(--primary),
+      0 0 16px 4px oklch(0.78 0.13 235 / 65%);
+  }
+}
+
+@keyframes cronos-breathe {
+  0%,
+  100% {
+    opacity: 0.55;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.9;
+    transform: scale(1.06);
+  }
+}
+
+/* Clock navigation & time ornaments --------------------------------------- */
+@media (min-width: 768px) {
+  html {
+    scrollbar-width: none;
+  }
+  html::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+/* Full-height scroll rails: one marker strip on each screen edge. */
+.scroll-edge {
+  position: fixed;
+  top: var(--scroll-top);
+  bottom: 0;
+  z-index: 30;
+  width: 22px;
+  overflow: hidden;
+  direction: ltr;
+  pointer-events: none;
+}
+
+.scroll-edge-left {
+  left: 0;
+}
+
+.scroll-edge-right {
+  right: 0;
+}
+
+.scroll-ticks {
+  position: absolute;
+  top: -60px;
+  bottom: -60px;
+  width: 14px;
+  will-change: transform;
+}
+
+.scroll-edge-left .scroll-ticks {
+  left: 0;
+  -webkit-mask-image: linear-gradient(to right, #000 0 65%, transparent 100%);
+  mask-image: linear-gradient(to right, #000 0 65%, transparent 100%);
+}
+
+.scroll-edge-right .scroll-ticks {
+  right: 0;
+  -webkit-mask-image: linear-gradient(to left, #000 0 65%, transparent 100%);
+  mask-image: linear-gradient(to left, #000 0 65%, transparent 100%);
+}
+
+.scroll-tick-minor,
+.scroll-tick-major {
+  position: absolute;
+  inset: 0;
+  display: block;
+  background-repeat: repeat-y;
+}
+
+.scroll-tick-minor {
+  background-image: repeating-linear-gradient(
+    to bottom,
+    var(--primary) 0 1px,
+    transparent 1px 12px
+  );
+  opacity: 0.4;
+}
+
+.scroll-tick-major {
+  background-image: repeating-linear-gradient(
+    to bottom,
+    oklch(0.78 0.13 235 / 85%) 0 2px,
+    transparent 2px 60px
+  );
+  opacity: 0.75;
+}
+
+.scroll-track {
+  position: fixed;
+  top: var(--scroll-top);
+  right: 0;
+  bottom: 0;
+  z-index: 35;
+  width: 22px;
+  cursor: pointer;
+  touch-action: none;
+}
+
+.scroll-handle {
+  position: fixed;
+  top: var(--scroll-top);
+  right: 0;
+  z-index: 40;
+  display: flex;
+  height: 34px;
+  align-items: center;
+  gap: 6px;
+  padding: 0 8px;
+  transform: translateY(-50%);
+  border: 1px solid oklch(0.78 0.13 235 / 45%);
+  border-right: 0;
+  border-radius: 0;
   background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  color: var(--primary);
+  box-shadow: 0 0 18px oklch(0.78 0.13 235 / 25%);
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+
+.scroll-handle:active {
+  cursor: grabbing;
+}
+
+.scroll-handle:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+.scroll-handle-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--primary);
+  box-shadow: 0 0 10px oklch(0.78 0.13 235 / 75%);
+}
+
+.scroll-handle-percent {
+  border-bottom: 1px solid currentColor;
+  padding-bottom: 1px;
+  font-size: 11px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Brand loader: a still outer ring with three orbiting inner circles. */
+.cronos-loader {
+  display: inline-flex;
+  flex: none;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  color: var(--primary);
+}
+
+.cronos-loader svg {
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+
+.cronos-loader circle {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 3;
+}
+
+.cronos-loader-outer {
+  opacity: 0.55;
+}
+
+.cronos-loader-orbit {
+  transform-origin: 50px 50px;
+  animation: cronos-orbit 2.4s linear infinite;
+}
+
+.cronos-loader-orbit-lg {
+  animation-duration: 2.4s;
+  opacity: 0.8;
+}
+
+.cronos-loader-orbit-md {
+  animation-duration: 1.6s;
+  animation-direction: reverse;
+  opacity: 0.65;
+}
+
+.cronos-loader-orbit-sm {
+  animation-duration: 1.05s;
+  opacity: 0.9;
+}
+
+.cronos-loader-label {
+  color: var(--muted-foreground);
+  font-size: 11px;
+  letter-spacing: 0.14em;
+  text-align: center;
+  text-transform: lowercase;
+  white-space: nowrap;
+}
+
+@keyframes cronos-orbit {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cronos-loader-orbit {
+    animation: none;
+  }
+}
+
+/* Ambient clockwork behind every page, deliberately almost invisible. */
+.background-clocks {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.background-clocks span {
+  position: absolute;
+  border-radius: 50%;
+  background: repeating-conic-gradient(
+    from 0deg,
+    var(--primary) 0deg 0.5deg,
+    transparent 0.5deg 5deg
+  );
+  -webkit-mask: radial-gradient(
+    circle,
+    transparent 62%,
+    black 63%,
+    black 64.5%,
+    transparent 65.5%
+  );
+  mask: radial-gradient(
+    circle,
+    transparent 62%,
+    black 63%,
+    black 64.5%,
+    transparent 65.5%
+  );
+  opacity: 0.045;
+  animation: cronos-spin 180s linear infinite;
+}
+
+.background-clocks span:first-child {
+  width: 520px;
+  height: 520px;
+  top: -240px;
+  left: -200px;
+}
+
+.background-clocks span:last-child {
+  width: 440px;
+  height: 440px;
+  right: -170px;
+  bottom: -230px;
+  animation-direction: reverse;
+  animation-duration: 220s;
+}
+
+/* Clock-hand cursor — hotspot is the diagonal tip (top left). */
+:root {
+  --scroll-top: 0px;
+  --cursor-clock: url("/cronos-cursor.svg") 9 7, auto;
+  --cursor-clock-pointer: url("/cronos-cursor.svg") 9 7, pointer;
+  --cursor-clock-text: url("/cronos-cursor.svg") 9 7, text;
+}
+
+@media (max-width: 767px) {
+  :root {
+    --scroll-top: 3.5rem;
+  }
+}
+
+/* Keep the brand cursor on every element, including titles and controls. */
+* {
+  cursor: var(--cursor-clock) !important;
+}
+
+a,
+button,
+summary,
+[role="button"],
+[role="tab"] {
+  cursor: var(--cursor-clock-pointer) !important;
+}
+
+[data-slot="card"],
+button,
+summary,
+[role="tab"],
+[role="tablist"] {
+  user-select: none;
+}
+
+input,
+textarea {
+  cursor: var(--cursor-clock-text) !important;
+  user-select: text;
+}
+
+html,
+body {
+  /* `clip` does not create a scroll container, so sticky header still works. */
+  overflow-x: clip;
+}
+
+/* The Persian body copy uses a looser line-height. It is unlayered, so it also
+   wins over Tailwind's `leading-*` utilities on the dial — that inflated the
+   number's line box to ~1.85× its font size and left a lot of empty space.
+   These unlayered selectors (specificity 0,2,0) keep the dial tight in both
+   locales without touching body copy. */
+.chrono-dial [data-slot="chrono-label"],
+.chrono-dial [data-slot="chrono-out"] {
+  line-height: 1.2;
+}
+
+.chrono-dial [data-slot="chrono-value"] {
+  line-height: 1;
+}
+
+/* Period dial (week / day / month / year) ---------------------------------- */
+/* One source of truth for the dial size. Tick radii and the progress ring are
+   derived from it, so the marker spacing stays identical when the dial grows
+   on wider screens instead of the ticks drifting toward the center. */
+.chrono-dial {
+  --dial-size: 184px;
+  --dial-major-outer: 11px;
+  --dial-minor-outer: 3px;
+  --dial-major-inner: -2px;
+  --dial-minor-inner: -10px;
+  --dial-svg-inset: -16.3%;
+  width: var(--dial-size);
+  height: var(--dial-size);
+}
+
+.chrono-dial--compact {
+  --dial-size: 156px;
+  --dial-major-outer: 15px;
+  --dial-minor-outer: 8px;
+  --dial-major-inner: 2px;
+  --dial-minor-inner: -5px;
+  --dial-svg-inset: -19.23%;
+}
+
+@media (min-width: 420px) {
+  .chrono-dial {
+    --dial-size: 216px;
+  }
+  .chrono-dial--compact {
+    --dial-size: 184px;
+  }
+}
+
+/* Pending checks: keep the x/y tracker visibly "loading" until the server
+   response lands, instead of leaving the old numbers on screen. The ring
+   crossfades between the loader and the arc, then eases into view on mount. */
+@keyframes cronos-ring-in {
+  from {
+    opacity: 0;
+    transform: scale(0.82);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.ring-svg {
+  animation: cronos-ring-in 420ms cubic-bezier(0.22, 1, 0.36, 1);
+  transition:
+    opacity 220ms ease,
+    transform 220ms ease;
+}
+
+.ring-pending {
+  opacity: 0;
+  transition: opacity 220ms ease;
+}
+
+[data-check-row]:has([data-check-pending]) [data-check-tracker] {
+  opacity: 0.45;
+}
+
+[data-check-row]:has([data-check-pending]) .ring-svg {
+  opacity: 0;
+  transform: scale(0.88);
+}
+
+[data-check-row]:has([data-check-pending]) .ring-pending {
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ring-svg {
+    animation: none;
+    transition: none;
+  }
+  .ring-pending {
+    transition: none;
+  }
+}
+
+/* Clickable chrono numbers (week / day / month) ----------------------------- */
+.nav-link-active {
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(90deg, oklch(0.78 0.13 235 / 14%), transparent 75%);
+}
+
+html[dir="rtl"] .nav-link-active {
+  background: linear-gradient(270deg, oklch(0.78 0.13 235 / 14%), transparent 75%);
+}
+
+.nav-link-active::before,
+.nav-link-active::after {
+  content: "";
+  position: absolute;
+  top: -28px;
+  inset-inline-end: -28px;
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  pointer-events: none;
+}
+
+.nav-link-active::before {
+  background: repeating-conic-gradient(
+    from 0deg,
+    var(--primary) 0deg 2deg,
+    transparent 2deg 30deg
+  );
+  -webkit-mask: radial-gradient(
+    circle,
+    transparent 52%,
+    black 53%,
+    black 62%,
+    transparent 63%
+  );
+  mask: radial-gradient(circle, transparent 52%, black 53%, black 62%, transparent 63%);
+  opacity: 0.9;
+}
+
+.nav-link-active::after {
+  background: repeating-conic-gradient(
+    from 0deg,
+    oklch(0.78 0.13 235 / 70%) 0deg 0.8deg,
+    transparent 0.8deg 10deg
+  );
+  -webkit-mask: radial-gradient(
+    circle,
+    transparent 53%,
+    black 54%,
+    black 58%,
+    transparent 59%
+  );
+  mask: radial-gradient(circle, transparent 53%, black 54%, black 58%, transparent 59%);
+  opacity: 0.7;
+}
+
+html[lang="fa"] .font-mono,
+html[lang="fa"] .scroll-handle-percent {
+  font-family: var(--font-iran), sans-serif;
+}
+
+/* A faint rotating dial behind the hero: a quiet reminder that time moves. */
+.hero-clock-watermark {
+  position: absolute;
+  inset-inline-end: -90px;
+  top: -170px;
+  width: 360px;
+  height: 360px;
+  border-radius: 50%;
+  opacity: 0.1;
+  pointer-events: none;
+  background: repeating-conic-gradient(
+    from 0deg,
+    var(--primary) 0deg 0.7deg,
+    transparent 0.7deg 6deg
+  );
+  -webkit-mask: radial-gradient(
+    circle,
+    transparent 62%,
+    black 63%,
+    black 64.5%,
+    transparent 65.5%
+  );
+  mask: radial-gradient(
+    circle,
+    transparent 62%,
+    black 63%,
+    black 64.5%,
+    transparent 65.5%
+  );
+  animation: cronos-spin 120s linear infinite;
+}
+
+@keyframes cronos-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-rise,
+  .card-swap-in,
+  .animate-breathe,
+  .hero-clock-watermark,
+  .background-clocks span {
+    animation: none;
+  }
 }

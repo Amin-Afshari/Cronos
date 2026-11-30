@@ -1,0 +1,128 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// A Cronos user. Created via web cookie or Telegram bot.
+// - sessionToken backs the web session cookie (CRONOS_USER).
+// - telegramId is set when the user arrives through the Telegram bot, or
+//   when an existing web user links their account from the bot (/link).
+// One profile can have both: that is what makes the bot and the SPA share data.
+model Profile {
+  id            String    @id @default(cuid())
+  name          String
+  birthDate     DateTime  @db.Date
+  lifespanYears Int       @default(80)
+  telegramId    BigInt?   @unique
+  sessionToken  String?   @unique
+  locale        String    @default("en") // en | fa — used by the Telegram bot
+  /** Optional, E.164 — lets a returning visitor find their profile again. */
+  phone                String?   @unique
+  recoveryCodeHash     String?
+  recoveryCodeExpiresAt DateTime?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  disciplines Discipline[]
+  todos       Todo[]
+  notes       Note[]
+  periodMetas PeriodMeta[]
+}
+
+// A recurring habit / discipline, optionally anchored to a period.
+// scope:
+//   ALWAYS — part of every day of the user's life
+//   YEAR   — anchored to one calendar year (scopeStart = Jan 1); inherited by its months & weeks
+//   MONTH  — anchored to one calendar month (scopeStart = first of month); inherited by its weeks
+//   WEEK   — anchored to one calendar week (scopeStart = Monday); that week only
+// frequency:
+//   DAILY     — must be done every day
+//   WEEKDAYS  — on the specific weekdays listed in `weekdays` (0 = Monday .. 6 = Sunday)
+//   PER_WEEK  — any `timesPerWeek` days within a week count
+model Discipline {
+  id           String          @id @default(cuid())
+  userId       String
+  title        String
+  description  String?
+  frequency    String          @default("DAILY") // DAILY | WEEKDAYS | PER_WEEK
+  weekdays     Int[]           @default([])
+  timesPerWeek Int?
+  color        String          @default("#f59e0b")
+  scope        String          @default("ALWAYS") // ALWAYS | YEAR | MONTH | WEEK
+  scopeStart   String? // period anchor when scope != ALWAYS
+  active       Boolean         @default(true)
+  createdAt    DateTime        @default(now())
+  updatedAt    DateTime        @updatedAt
+  profile      Profile         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  logs         DisciplineLog[]
+
+  @@index([userId, scope, scopeStart])
+}
+
+model DisciplineLog {
+  id           String     @id @default(cuid())
+  disciplineId String
+  date         String // ISO date (YYYY-MM-DD), local to the user
+  createdAt    DateTime   @default(now())
+  discipline   Discipline  @relation(fields: [disciplineId], references: [id], onDelete: Cascade)
+
+  @@unique([disciplineId, date])
+  @@index([date])
+}
+
+// A named season: a week, month, or year the user has titled.
+model PeriodMeta {
+  id        String  @id @default(cuid())
+  userId    String
+  kind      String // WEEK | MONTH | YEAR
+  startDate String // anchor: Monday ISO for WEEK, first-of-month for MONTH, Jan 1 for YEAR
+  name      String?
+  profile   Profile @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, kind, startDate])
+  @@index([userId, kind])
+}
+
+// Todos anchored to a period. kind: DAY | WEEK | MONTH | YEAR.
+model Todo {
+  id        String    @id @default(cuid())
+  userId    String
+  kind      String
+  startDate String
+  title     String
+  done      Boolean   @default(false)
+  doneAt    DateTime?
+  createdAt DateTime  @default(now())
+  profile   Profile   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  logs      TodoLog[]
+
+  @@index([userId, kind, startDate])
+}
+
+model TodoLog {
+  id        String   @id @default(cuid())
+  todoId    String
+  date      String
+  createdAt DateTime @default(now())
+  todo      Todo     @relation(fields: [todoId], references: [id], onDelete: Cascade)
+
+  @@unique([todoId, date])
+  @@index([date])
+}
+
+// Experiences & reflections written at the close of a period.
+model Note {
+  id        String   @id @default(cuid())
+  userId    String
+  kind      String // WEEK | MONTH | YEAR
+  startDate String
+  content   String
+  createdAt DateTime @default(now())
+  profile   Profile  @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, kind, startDate])
+}
