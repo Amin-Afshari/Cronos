@@ -3,14 +3,14 @@
 import { timingSafeEqual } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { prisma } from "@/lib/prisma";
 import {
-  hashRecoveryCode,
-  newRecoveryCode,
+  accessCodeTtl,
+  hashAccessCode,
+  newAccessCode,
   normalizePhone,
-  recoveryCodeTtl,
   sendTelegramCode,
-} from "@/lib/recovery";
+} from "@/lib/access-code";
+import { prisma } from "@/lib/prisma";
 import { attachTelegramId, setSessionForProfile } from "@/lib/session";
 
 export type Result = { ok: true } | { ok: false; error: string };
@@ -29,7 +29,7 @@ function safeEqualHex(a: string, b: string): boolean {
  * chat. Accounts without a Telegram link get their code from the bot instead,
  * which verifies the number through contact sharing.
  */
-export async function requestAccountCode(phoneInput: string): Promise<Result> {
+export async function requestAccessCode(phoneInput: string): Promise<Result> {
   const phone = normalizePhone(phoneInput);
   if (!phone) return { ok: false, error: "phoneInvalid" };
 
@@ -44,12 +44,12 @@ export async function requestAccountCode(phoneInput: string): Promise<Result> {
 
   // Accounts linked to Telegram get the code in their Telegram chat.
   if (profile.telegramId) {
-    const code = newRecoveryCode();
+    const code = newAccessCode();
     await prisma.profile.update({
       where: { id: profile.id },
       data: {
-        recoveryCodeHash: hashRecoveryCode(code, phone),
-        recoveryCodeExpiresAt: recoveryCodeTtl(),
+        recoveryCodeHash: hashAccessCode(code, phone),
+        recoveryCodeExpiresAt: accessCodeTtl(),
         recoveryTelegramId: null,
         recoveryAttempts: 0,
         recoveryRequestedAt: new Date(),
@@ -73,7 +73,7 @@ export async function requestAccountCode(phoneInput: string): Promise<Result> {
  * Signing in never touches the other devices. If someone else got into the
  * account, "Sign out other devices" in Settings is the way to evict them.
  */
-export async function verifyAccountCode(
+export async function verifyAccessCode(
   phoneInput: string,
   code: string,
 ): Promise<Result> {
@@ -81,9 +81,7 @@ export async function verifyAccountCode(
   if (!phone) return { ok: false, error: "phoneInvalid" };
 
   const profile = await prisma.profile.findUnique({ where: { phone } });
-  const expected = profile?.recoveryCodeHash
-    ? hashRecoveryCode(code.trim(), phone)
-    : null;
+  const expected = profile?.recoveryCodeHash ? hashAccessCode(code.trim(), phone) : null;
   const valid =
     !!profile?.recoveryCodeHash &&
     !!profile.recoveryCodeExpiresAt &&
@@ -102,7 +100,7 @@ export async function verifyAccountCode(
     return { ok: false, error: "codeInvalid" };
   }
 
-  // Bot-assisted access proves control of this Telegram chat; link it.
+  // Bot-assisted sign-in proves control of this Telegram chat; link it.
   // The bot keeps a placeholder profile for its chat, so the Telegram id has
   // to be moved over rather than assigned (it is unique).
   if (!profile.telegramId && profile.recoveryTelegramId) {

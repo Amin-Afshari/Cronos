@@ -40,7 +40,7 @@ console.log("\n[1] /signin as a signed-out visitor");
 const signin = await get("/signin");
 check("/signin renders", signin.status === 200);
 check("offers Telegram first", signin.body.includes("Continue with Telegram"));
-check("shows the bot deep link", signin.body.includes("t.me/"));
+check("links to the bot's /link deep link", signin.body.includes("start=link"));
 check("offers the one-time code too", signin.body.includes("Use a one-time code"));
 check(
   "points at signing other devices out",
@@ -48,13 +48,9 @@ check(
 );
 check("links to onboarding", signin.body.includes("/onboarding"));
 
-console.log("\n[2] /recover is gone: it sends you to sign in");
+console.log("\n[2] there is no /recover path any more");
 const recover = await get("/recover");
-check(
-  "/recover redirects to /signin",
-  (recover.status === 307 && recover.location === "/signin") ||
-    recover.body.includes("NEXT_REDIRECT;replace;/signin;307"),
-);
+check("/recover is gone", recover.status === 404);
 
 console.log("\n[3] /signin while already signed in");
 const signedIn = await get("/signin", `CRONOS_USER=${session.token}`);
@@ -69,7 +65,7 @@ const onboarding = await get("/onboarding");
 check("/onboarding offers sign-in", onboarding.body.includes("/signin"));
 check(
   "/onboarding's taken-number link goes to /signin",
-  !onboarding.body.includes("/recover?phone="),
+  !onboarding.body.includes("/recover"),
 );
 const settings = await get("/settings", `CRONOS_USER=${session.token}`);
 check(

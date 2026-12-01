@@ -2,9 +2,9 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { normalizePhone } from "@/lib/access-code";
 import { toUTCDate } from "@/lib/dates";
 import { prisma } from "@/lib/prisma";
-import { normalizePhone } from "@/lib/recovery";
 import { getCurrentUserId } from "@/lib/session";
 
 export async function createProfile(input: {

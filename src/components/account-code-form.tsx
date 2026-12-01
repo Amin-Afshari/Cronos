@@ -5,7 +5,7 @@ import { useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import type { FormEvent } from "react";
 import { useActionState, useEffect, useState } from "react";
-import { requestAccountCode, verifyAccountCode } from "@/actions/account";
+import { requestAccessCode, verifyAccessCode } from "@/actions/account";
 import { ClockSpinner } from "@/components/clock-spinner";
 import { PhoneInput } from "@/components/phone-input";
 import { Button } from "@/components/ui/button";
@@ -47,7 +47,7 @@ export function AccountCodeForm() {
 
   const [verifyState, verifyAction, verifying] = useActionState<State, FormData>(
     async (_prev, formData) => {
-      const res = await verifyAccountCode(
+      const res = await verifyAccessCode(
         String(formData.get("phone") ?? ""),
         String(formData.get("code") ?? ""),
       );
@@ -61,7 +61,7 @@ export function AccountCodeForm() {
     setBusy(true);
     setRequestError(null);
 
-    const res = await requestAccountCode(phone);
+    const res = await requestAccessCode(phone);
     setBusy(false);
 
     if (res.ok) {
@@ -81,7 +81,7 @@ export function AccountCodeForm() {
     setRequestError(res.error);
   }
 
-  const botUrl = BOT_USERNAME ? `https://t.me/${BOT_USERNAME}?start=recover` : null;
+  const botUrl = BOT_USERNAME ? `https://t.me/${BOT_USERNAME}?start=code` : null;
 
   if (step === "code") {
     return (

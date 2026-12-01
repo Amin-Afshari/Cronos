@@ -10,18 +10,18 @@ export function normalizePhone(input: string): string | null {
   return digits.startsWith("+") ? digits : `+${digits}`;
 }
 
-export const recoveryCodeTtl = () => new Date(Date.now() + CODE_TTL_MS);
+export const accessCodeTtl = () => new Date(Date.now() + CODE_TTL_MS);
 
-export function newRecoveryCode(): string {
+export function newAccessCode(): string {
   return String(randomInt(100000, 1000000));
 }
 
-export function hashRecoveryCode(code: string, phone: string): string {
+export function hashAccessCode(code: string, phone: string): string {
   const secret = telegramBotToken();
   return createHash("sha256").update(`${code}:${phone}:${secret}`).digest("hex");
 }
 
-/** Send the one-time code to the profile's linked Telegram chat. */
+/** Send the one-time sign-in code to the account's Telegram chat. */
 export async function sendTelegramCode(
   telegramId: bigint,
   code: string,

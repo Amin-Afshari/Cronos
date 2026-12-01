@@ -68,7 +68,7 @@ export async function GET(request: Request) {
     /^@/,
     "",
   );
-  const botUrl = botUsername ? `https://t.me/${botUsername}?start=signin` : undefined;
+  const botUrl = botUsername ? `https://t.me/${botUsername}?start=link` : undefined;
 
   const verified = verifyTelegramLink(token);
   if (!verified) {

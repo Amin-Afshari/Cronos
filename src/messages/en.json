@@ -13,7 +13,6 @@
     "namePlaceholder": "Your name",
     "phone": "Telegram phone number (optional)",
     "phoneHint": "The number connected to your Telegram account.",
-    "recoverLink": "Already have an account? Sign in",
     "born": "When were you born?",
     "bornHint": "Only used locally, to draw your life calendar and estimate remaining time.",
     "lifespan": "How long do you expect to live?",
@@ -22,7 +21,7 @@
     "saving": "Opening your calendar…",
     "haveAccount": "Already have an account?",
     "signIn": "Sign in",
-    "recoverAccount": "Sign in to that account"
+    "signInToAccount": "Sign in to that account"
   },
   "common": {
     "save": "Save",
@@ -279,7 +278,7 @@
     "botStep2": "The bot checks the number against your account and sends you a 6-digit code.",
     "botStep3": "Come back here and enter that code below.",
     "openBot": "Open Cronos bot",
-    "botNoUsername": "Open the Cronos bot in Telegram and send /recover to get a code.",
+    "botNoUsername": "Open the Cronos bot in Telegram and send /code to get a code.",
     "haveCode": "Already got a code from the bot?",
     "enterCode": "Enter code",
     "signInAction": "Sign in",

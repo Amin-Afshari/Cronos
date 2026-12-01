@@ -28,7 +28,7 @@ export default async function SignInPage() {
     /^@/,
     "",
   );
-  const botUrl = botUsername ? `https://t.me/${botUsername}?start=signin` : null;
+  const botUrl = botUsername ? `https://t.me/${botUsername}?start=link` : null;
 
   return (
     <div className="mx-auto flex max-w-sm flex-col gap-6 py-12">

@@ -1,4 +1,4 @@
-// End-to-end checks of the recovery + session model against the database
+// End-to-end checks of one-time codes and sessions against the database
 // (raw pg, mirroring what the bot and the web app do).
 
 import { createHash, randomInt } from "node:crypto";
@@ -50,7 +50,7 @@ try {
     (await pool.query('SELECT * FROM "Profile" WHERE id = $1', [id])).rows[0];
   let p = await read();
   check("telegramId is null", p.telegramId === null);
-  check("no recovery code yet", p.recoveryCodeHash === null);
+  check("no sign-in code yet", p.recoveryCodeHash === null);
 
   // ---------------------------------------------------------------------
   console.log("\n[2] bot issues a code after verifying the shared contact");
@@ -80,7 +80,7 @@ try {
   check("lockout after 5 attempts", p.recoveryAttempts < 5);
 
   // ---------------------------------------------------------------------
-  console.log("\n[4] successful recovery links telegram + starts a session");
+  console.log("\n[4] code links Telegram + starts a session");
   await pool.query(
     `UPDATE "Profile"
         SET "recoveryCodeHash" = NULL, "recoveryCodeExpiresAt" = NULL, "recoveryTelegramId" = NULL,
@@ -96,7 +96,7 @@ try {
   );
   p = await read();
   check("telegramId linked", String(p.telegramId) === telegramId);
-  check("recovery state cleared", p.recoveryCodeHash === null);
+  check("code state cleared", p.recoveryCodeHash === null);
   const sess = await pool.query('SELECT * FROM "Session" WHERE "profileId" = $1', [id]);
   check("session created for this device", sess.rows.length === 1);
   check("session carries the user agent", sess.rows[0].userAgent === "Test/1.0");
@@ -131,7 +131,7 @@ try {
   check("device B still signed in", Boolean(await resolve(tokenB)));
 
   // ---------------------------------------------------------------------
-  console.log("\n[7] recovery revokes the other sessions");
+  console.log("\n[7] signing out other devices leaves the current one");
   await pool.query('DELETE FROM "Session" WHERE "profileId" = $1', [id]);
   const keep = rid();
   await pool.query(
@@ -149,7 +149,7 @@ try {
     keep,
   ]);
   const left = await pool.query('SELECT * FROM "Session" WHERE "profileId" = $1', [id]);
-  check("only the recovering device is left", left.rows.length === 1);
+  check("only the current device is left", left.rows.length === 1);
   check("it is the new device", left.rows[0].token === keep);
 
   // ---------------------------------------------------------------------

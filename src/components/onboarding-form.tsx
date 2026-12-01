@@ -95,7 +95,7 @@ export function OnboardingForm() {
               href={`/signin?phone=${encodeURIComponent(phone)}`}
               className="text-primary hover:underline"
             >
-              {t("recoverAccount")}
+              {t("signInToAccount")}
             </Link>
           )}
         </div>

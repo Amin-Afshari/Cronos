@@ -11,7 +11,7 @@
     "format:unsafe": "biome check --write --unsafe .",
     "typecheck": "tsc --noEmit",
     "i18n:check": "node scripts/check-messages.mjs",
-    "check:recovery": "node --env-file=.env scripts/check-recovery.mjs",
+    "check:access": "node --env-file=.env scripts/check-access.mjs",
     "check:signin": "node --env-file=.env scripts/check-signin.mjs",
     "check:link": "node --env-file=.env scripts/check-link.mjs",
     "db:migrate": "prisma migrate deploy",
