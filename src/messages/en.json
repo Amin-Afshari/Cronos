@@ -213,7 +213,13 @@
     "recovery": "Account recovery",
     "recoverHint": "Get a one-time code in Telegram to restore your data on a new device.",
     "recoverLink": "Recover",
-    "noDisciplines": "No disciplines yet."
+    "noDisciplines": "No disciplines yet.",
+    "devices": "Signed-in devices",
+    "devicesHint": "Every browser and the Telegram app have their own session. Sign out the ones you don't recognise.",
+    "thisDevice": "this device",
+    "signOut": "Sign out",
+    "signOutOthers": "Sign out other devices",
+    "signOutThisDevice": "Sign out this device"
   },
   "notesPanel": {
     "title": "Experiences",

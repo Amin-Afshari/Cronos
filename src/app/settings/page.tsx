@@ -6,6 +6,7 @@ import { getTranslations } from "next-intl/server";
 import { Suspense } from "react";
 import { ClockSpinner } from "@/components/clock-spinner";
 import { LanguageToggle } from "@/components/language-toggle";
+import { DeviceList } from "@/components/settings/device-list";
 import { ProfileForm } from "@/components/settings/profile-form";
 import {
   Card,
@@ -16,7 +17,8 @@ import {
 } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { toISOFromUTC } from "@/lib/dates";
-import { getCurrentProfile } from "@/lib/session";
+import { deviceLabel } from "@/lib/device";
+import { getCurrentProfile, getCurrentSession, getCurrentSessions } from "@/lib/session";
 
 export async function generateMetadata() {
   const t = await getTranslations("settings");
@@ -48,6 +50,15 @@ async function SettingsContent({
   const { telegram } = await searchParams;
   const botUsername = process.env.NEXT_PUBLIC_TELEGRAM_BOT_USERNAME?.replace(/^@/, "");
   const botUrl = botUsername ? `https://t.me/${botUsername}?start=link` : null;
+
+  const sessions = await getCurrentSessions();
+  const currentSessionId = (await getCurrentSession())?.id ?? null;
+  const devices = sessions.map((session) => ({
+    id: session.id,
+    label: deviceLabel(session.userAgent),
+    lastUsedAt: session.lastUsedAt.toISOString(),
+    isCurrent: session.id === currentSessionId,
+  }));
 
   return (
     <div className="flex flex-col gap-6 py-8">
@@ -112,6 +123,7 @@ async function SettingsContent({
               {t("recoverLink")}
             </Link>
           </div>
+          <DeviceList devices={devices} />
         </CardContent>
       </Card>
     </div>

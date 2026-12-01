@@ -41,10 +41,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ ok: false, error: "telegram_conflict" }, { status: 409 });
   }
 
-  await setSessionForProfile({
-    id: result.profileId,
-    sessionToken: result.sessionToken,
-  });
+  await setSessionForProfile(result.profileId);
 
   return NextResponse.json({ ok: true, profileId: result.profileId });
 }

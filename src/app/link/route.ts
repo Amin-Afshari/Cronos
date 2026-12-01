@@ -60,10 +60,7 @@ export async function GET(request: Request) {
       return NextResponse.redirect(new URL("/settings?telegram=conflict", request.url));
     }
 
-    await setSessionForProfile({
-      id: result.profileId,
-      sessionToken: result.sessionToken,
-    });
+    await setSessionForProfile(result.profileId);
     // The adopted profile may differ from the one that claimed the token.
     await prisma.profile.update({
       where: { id: result.profileId },

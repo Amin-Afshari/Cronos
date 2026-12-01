@@ -1,4 +1,4 @@
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { sessionCookieOptions, USER_COOKIE } from "./cookie";
 import { prisma } from "./prisma";
 
@@ -9,53 +9,76 @@ export function newSessionToken(): string {
   return `${crypto.randomUUID()}${crypto.randomUUID()}`.replace(/-/g, "");
 }
 
+/** How often a session's "last used" stamp is refreshed. */
+const LAST_USED_INTERVAL_MS = 60 * 60 * 1000;
+
+export interface DeviceSession {
+  id: string;
+  profileId: string;
+  token: string;
+  userAgent: string | null;
+  createdAt: Date;
+  lastUsedAt: Date;
+}
+
 /**
- * The cookie normally holds a session token. Older installs stored the raw
- * profile id there, so both are accepted — nobody gets logged out by the
- * upgrade.
+ * The session behind the current cookie, or null.
+ *
+ * The cookie holds a session token, never the profile id, so every device
+ * has its own row and can be revoked on its own.
  */
-async function findProfileBySession(value: string) {
-  return prisma.profile.findFirst({
-    where: { OR: [{ sessionToken: value }, { id: value }] },
+export async function getCurrentSession(): Promise<DeviceSession | null> {
+  const value = (await cookies()).get(USER_COOKIE)?.value;
+  if (!value) return null;
+  return prisma.session.findUnique({ where: { token: value } });
+}
+
+/**
+ * The sessions belonging to the signed-in profile, most recently used first.
+ */
+export async function getCurrentSessions() {
+  const current = await getCurrentSession();
+  if (!current) return [];
+  return prisma.session.findMany({
+    where: { profileId: current.profileId },
+    orderBy: { lastUsedAt: "desc" },
   });
 }
 
-function isUniqueViolation(error: unknown): boolean {
-  return (
-    typeof error === "object" &&
-    error !== null &&
-    "code" in error &&
-    (error as { code?: string }).code === "P2002"
-  );
+/**
+ * The profile behind the current session, or null.
+ *
+ * Also upgrades a legacy cookie that still holds a raw profile id, so nobody
+ * is logged out by the switch to session tokens.
+ */
+async function profileForSessionValue(value: string) {
+  const session = await prisma.session.findUnique({
+    where: { token: value },
+    include: { profile: true },
+  });
+  if (session) return session.profile;
+
+  // Legacy cookie: the raw profile id instead of a session token.
+  const legacy = await prisma.profile.findUnique({ where: { id: value } });
+  if (legacy) {
+    await createSession(legacy.id, value);
+    return legacy;
+  }
+  return null;
 }
 
-async function profileForToken(token: string) {
-  try {
-    return await prisma.profile.upsert({
-      where: { sessionToken: token },
-      create: {
-        name: "",
-        birthDate: new Date("2000-01-01T00:00:00Z"),
-        lifespanYears: 80,
-        sessionToken: token,
-      },
-      update: {},
-    });
-  } catch (error) {
-    // Two simultaneous first requests can race on the unique token.
-    if (isUniqueViolation(error)) {
-      const existing = await prisma.profile.findUnique({
-        where: { sessionToken: token },
-      });
-      if (existing) return existing;
-    }
-    throw error;
-  }
+/** Touch the session's "last used" stamp, at most once an hour. */
+async function touchSession(sessionId: string) {
+  const cutoff = new Date(Date.now() - LAST_USED_INTERVAL_MS);
+  await prisma.session.updateMany({
+    where: { id: sessionId, lastUsedAt: { lt: cutoff } },
+    data: { lastUsedAt: new Date() },
+  });
 }
 
 /**
- * Resolve the id of the profile behind the current browser session, creating a
- * blank profile on first arrival. Every query in the app is scoped by it.
+ * Resolve the id of the profile behind the current browser session, creating
+ * an empty profile on first arrival. Every query in the app is scoped by it.
  *
  * Middleware has already set the cookie by the time this runs; the write below
  * is the fallback for actions invoked without a prior page render. In a Server
@@ -66,32 +89,35 @@ export async function getCurrentUserId(): Promise<string> {
   const value = store.get(USER_COOKIE)?.value;
 
   if (value) {
-    const known = await findProfileBySession(value);
-    if (known) {
-      // Upgrade a legacy cookie (raw profile id) to the opaque token form.
-      if (known.sessionToken !== value) {
-        const token = known.sessionToken ?? newSessionToken();
-        if (!known.sessionToken) {
-          await prisma.profile.update({
-            where: { id: known.id },
-            data: { sessionToken: token },
-          });
-        }
-        try {
-          store.set(USER_COOKIE, token, sessionCookieOptions());
-        } catch {
-          // Read-only render context; the legacy value still resolves.
-        }
+    const session = await prisma.session.findUnique({ where: { token: value } });
+    if (session) {
+      await touchSession(session.id);
+      return session.profileId;
+    }
+
+    const legacy = await prisma.profile.findUnique({ where: { id: value } });
+    if (legacy) {
+      const created = await createSession(legacy.id);
+      try {
+        store.set(USER_COOKIE, created.token, sessionCookieOptions());
+      } catch {
+        // Read-only render context.
       }
-      return known.id;
+      return legacy.id;
     }
   }
 
-  const token = newSessionToken();
-  const profile = await profileForToken(token);
-
+  // First visit on this device: give it a profile and a session.
+  const profile = await prisma.profile.create({
+    data: {
+      name: "",
+      birthDate: new Date("2000-01-01T00:00:00Z"),
+      lifespanYears: 80,
+    },
+  });
+  const session = await createSession(profile.id, value ?? undefined);
   try {
-    store.set(USER_COOKIE, token, sessionCookieOptions());
+    store.set(USER_COOKIE, session.token, sessionCookieOptions());
   } catch {
     // Read-only render context. Middleware owns the cookie there.
   }
@@ -108,28 +134,39 @@ export async function getCurrentUserId(): Promise<string> {
 export async function getCurrentProfile() {
   const value = (await cookies()).get(USER_COOKIE)?.value;
   if (!value) return null;
-  const profile = await findProfileBySession(value);
+  const profile = await profileForSessionValue(value);
   if (!profile?.name) return null;
   return profile;
 }
 
+/** Create a session row for a profile. */
+async function createSession(profileId: string, token?: string) {
+  const userAgent = (await headers()).get("user-agent")?.slice(0, 255) ?? null;
+  return prisma.session.create({
+    data: { profileId, token: token ?? newSessionToken(), userAgent },
+  });
+}
+
 /**
- * Point this browser's session at an existing profile. Only valid in a Route
- * Handler or Server Action, where cookies can be written.
+ * Point this browser's session at an existing profile.
+ *
+ * A brand-new session is created, so signing in never disturbs the other
+ * devices. The session this browser had before is dropped, so one browser
+ * never accumulates sessions.
+ *
+ * Only valid in a Route Handler or Server Action, where cookies can be written.
  */
-export async function setSessionForProfile(profile: {
-  id: string;
-  sessionToken: string | null;
-}) {
-  const token = profile.sessionToken ?? newSessionToken();
-  if (!profile.sessionToken) {
-    await prisma.profile.update({
-      where: { id: profile.id },
-      data: { sessionToken: token },
-    });
+export async function setSessionForProfile(profileId: string) {
+  const store = await cookies();
+  const previous = store.get(USER_COOKIE)?.value;
+
+  const session = await createSession(profileId);
+  store.set(USER_COOKIE, session.token, sessionCookieOptions());
+
+  if (previous && previous !== session.token) {
+    await prisma.session.deleteMany({ where: { token: previous } });
   }
-  (await cookies()).set(USER_COOKIE, token, sessionCookieOptions());
-  return token;
+  return session.token;
 }
 
 export function getProfileByTelegramId(telegramId: bigint) {
@@ -139,7 +176,7 @@ export function getProfileByTelegramId(telegramId: bigint) {
 /**
  * Give `telegramId` to the profile `profileId`.
  *
- * The Telegram bot creates a placeholder profile for every chat it sees, so
+ * The Telegram bot creates a placeholder profile for every chat, so
  * `telegramId` is usually already taken by that placeholder. Because the
  * column is unique, the placeholder has to be folded into the real account
  * first, otherwise linking fails with a unique-constraint error.
@@ -199,9 +236,21 @@ export async function getOrCreateTelegramProfile(input: {
   }
 }
 
+function isUniqueViolation(error: unknown): boolean {
+  return (
+    typeof error === "object" &&
+    error !== null &&
+    "code" in error &&
+    (error as { code?: string }).code === "P2002"
+  );
+}
+
 /**
  * Move every row owned by `sourceId` onto `targetId`, dropping period names
  * that would collide with the target's own (the target wins).
+ *
+ * Sessions move too, so a device signed in to the source profile keeps
+ * working after the merge instead of being silently logged out.
  */
 export async function foldRowsInto(sourceId: string, targetId: string) {
   const [sourceMetas, targetMetas] = await Promise.all([
@@ -226,12 +275,15 @@ export async function foldRowsInto(sourceId: string, targetId: string) {
       where: { userId: sourceId },
       data: { userId: targetId },
     }),
+    prisma.session.updateMany({
+      where: { profileId: sourceId },
+      data: { profileId: targetId },
+    }),
   ]);
 }
 
 export interface LinkResult {
   profileId: string;
-  sessionToken: string | null;
   merged: boolean;
   /** The Telegram profile was the real one; the session moved onto it. */
   adopted: boolean;
@@ -272,7 +324,6 @@ export async function linkTelegramToCurrentUser(telegramId: bigint): Promise<Lin
       await prisma.profile.delete({ where: { id: current.id } });
       return {
         profileId: telegramProfile.id,
-        sessionToken: telegramProfile.sessionToken,
         merged: true,
         adopted: true,
       };
@@ -290,7 +341,6 @@ export async function linkTelegramToCurrentUser(telegramId: bigint): Promise<Lin
       ]);
       return {
         profileId: current.id,
-        sessionToken: current.sessionToken,
         merged: true,
         adopted: false,
       };
@@ -301,7 +351,6 @@ export async function linkTelegramToCurrentUser(telegramId: bigint): Promise<Lin
     // Keep the current profile and let the caller surface a conflict.
     return {
       profileId: current.id,
-      sessionToken: current.sessionToken,
       merged: false,
       adopted: false,
       conflict: true,
@@ -315,7 +364,6 @@ export async function linkTelegramToCurrentUser(telegramId: bigint): Promise<Lin
 
   return {
     profileId: updated.id,
-    sessionToken: updated.sessionToken,
     merged: false,
     adopted: false,
   };

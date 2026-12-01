@@ -8,7 +8,6 @@ datasource db {
 }
 
 // A Cronos user. Created via web cookie or Telegram bot.
-// - sessionToken backs the web session cookie (CRONOS_USER).
 // - telegramId is set when the user arrives through the Telegram bot, or
 //   when an existing web user links their account from the bot (/link).
 // One profile can have both: that is what makes the bot and the SPA share data.
@@ -18,7 +17,6 @@ model Profile {
   birthDate     DateTime  @db.Date
   lifespanYears Int       @default(80)
   telegramId    BigInt?   @unique
-  sessionToken  String?   @unique
   locale        String    @default("en") // en | fa — used by the Telegram bot
   /** Optional, E.164 — recovery-only for accounts not linked to Telegram. */
   phone                String?   @unique
@@ -39,6 +37,22 @@ model Profile {
   todos       Todo[]
   notes       Note[]
   periodMetas PeriodMeta[]
+  sessions    Session[]
+}
+
+// One signed-in device. The cookie holds a session token, not the profile id,
+// so every browser and every Telegram Mini App gets its own session and can
+// be revoked on its own.
+model Session {
+  id         String   @id @default(cuid())
+  profileId  String
+  token      String   @unique
+  userAgent  String?
+  createdAt  DateTime @default(now())
+  lastUsedAt DateTime @default(now())
+  profile    Profile  @relation(fields: [profileId], references: [id], onDelete: Cascade)
+
+  @@index([profileId])
 }
 
 // A recurring habit / discipline, optionally anchored to a period.

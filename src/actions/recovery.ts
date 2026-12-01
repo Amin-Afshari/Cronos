@@ -2,9 +2,7 @@
 
 import { timingSafeEqual } from "node:crypto";
 import { revalidatePath } from "next/cache";
-import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
-import { sessionCookieOptions, USER_COOKIE } from "@/lib/cookie";
 import { prisma } from "@/lib/prisma";
 import {
   hashRecoveryCode,
@@ -13,7 +11,7 @@ import {
   recoveryCodeTtl,
   sendTelegramCode,
 } from "@/lib/recovery";
-import { attachTelegramId, newSessionToken } from "@/lib/session";
+import { attachTelegramId, setSessionForProfile } from "@/lib/session";
 
 type Result = { ok: true } | { ok: false; error: string };
 
@@ -95,24 +93,6 @@ export async function verifyRecoveryCode(
     return { ok: false, error: "codeInvalid" };
   }
 
-  // Rotate the session token so any previously stolen cookie stops working.
-  const token = newSessionToken();
-  const updateData: {
-    recoveryCodeHash: null;
-    recoveryCodeExpiresAt: null;
-    recoveryTelegramId: null;
-    recoveryAttempts: number;
-    recoveryRequestedAt: null;
-    sessionToken: string;
-  } = {
-    recoveryCodeHash: null,
-    recoveryCodeExpiresAt: null,
-    recoveryTelegramId: null,
-    recoveryAttempts: 0,
-    recoveryRequestedAt: null,
-    sessionToken: token,
-  };
-
   // Bot-assisted recovery proves control of this Telegram chat; link it.
   // The bot keeps a placeholder profile for its chat, so the Telegram id has
   // to be moved over rather than assigned (it is unique).
@@ -122,9 +102,22 @@ export async function verifyRecoveryCode(
 
   await prisma.profile.update({
     where: { id: profile.id },
-    data: updateData,
+    data: {
+      recoveryCodeHash: null,
+      recoveryCodeExpiresAt: null,
+      recoveryTelegramId: null,
+      recoveryAttempts: 0,
+      recoveryRequestedAt: null,
+    },
   });
-  (await cookies()).set(USER_COOKIE, token, sessionCookieOptions());
+
+  // This device gets its own session. The other sessions are revoked: a
+  // recovery usually means the account may have been exposed.
+  const token = await setSessionForProfile(profile.id);
+  await prisma.session.deleteMany({
+    where: { profileId: profile.id, token: { not: token } },
+  });
+
   revalidatePath("/", "layout");
   redirect("/");
 }
