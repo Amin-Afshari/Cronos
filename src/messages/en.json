@@ -21,7 +21,7 @@
     "begin": "Begin",
     "saving": "Opening your calendar…",
     "haveAccount": "Already have an account?",
-    "signIn": "Recover / sign in",
+    "signIn": "Sign in",
     "recoverAccount": "Recover this account"
   },
   "common": {
@@ -210,16 +210,16 @@
     "telegramConflict": "That Telegram account already belongs to a different Cronos account, so your current account was kept. Try a different Telegram account or recover the other one.",
     "phone": "Telegram phone number",
     "phoneHint": "The number connected to your Telegram account.",
-    "recovery": "Account recovery",
-    "recoverHint": "Get a one-time code in Telegram to restore your data on a new device.",
-    "recoverLink": "Recover",
     "noDisciplines": "No disciplines yet.",
     "devices": "Signed-in devices",
     "devicesHint": "Every browser and the Telegram app have their own session. Sign out the ones you don't recognise.",
     "thisDevice": "this device",
     "signOut": "Sign out",
     "signOutOthers": "Sign out other devices",
-    "signOutThisDevice": "Sign out this device"
+    "signOutThisDevice": "Sign out this device",
+    "signInElsewhere": "Sign in on another device",
+    "signInElsewhereHint": "Get a one-time code and use your account on a new phone or browser.",
+    "signInElsewhereLink": "Sign in"
   },
   "notesPanel": {
     "title": "Experiences",
@@ -257,7 +257,7 @@
   },
   "recovery": {
     "title": "Recover your account",
-    "hint": "Enter the phone number you saved when you created your Cronos account. We'll send a one-time code so you can sign in on this device.",
+    "hint": "Enter the phone number you saved when you created your Cronos account. We'll send a one-time code so you can get back in.",
     "phone": "Phone number",
     "phoneHint": "The number you saved in Cronos. Use the same one you entered at sign-up.",
     "send": "Send code",
@@ -275,7 +275,23 @@
     "haveCode": "Already got a code from the bot?",
     "enterCode": "Enter code",
     "back": "Back",
-    "restore": "Restore my account",
+    "restore": "Recover my account",
+    "signInAction": "Sign in",
+    "signsOutOthers": "Recovering signs out every other device, in case someone else had access.",
+    "justSignIn": "Just want to add a device? Sign in instead",
     "newHere": "New here? Start onboarding"
+  },
+  "signin": {
+    "title": "Sign in",
+    "hint": "Welcome back. Sign in with Telegram, or use the phone number you saved.",
+    "back": "Back",
+    "telegramTitle": "Continue with Telegram",
+    "telegramHint": "Opens the Cronos bot. If this Telegram account is connected to your Cronos account, you will be signed in straight away — no code needed.",
+    "telegramButton": "Open Telegram",
+    "or": "or",
+    "codeTitle": "Use a one-time code",
+    "codeHint": "We send a 6-digit code to your Telegram chat. Your other devices stay signed in.",
+    "newHere": "New here? Start onboarding",
+    "lostAccess": "Lost access? Recover your account"
   }
 }

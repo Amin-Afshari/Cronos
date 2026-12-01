@@ -103,7 +103,7 @@ export function OnboardingForm() {
 
       <p className="text-muted-foreground text-xs">
         {t("haveAccount")}{" "}
-        <Link href="/recover" className="text-primary hover:underline">
+        <Link href="/signin" className="text-primary hover:underline">
           {t("signIn")}
         </Link>
       </p>

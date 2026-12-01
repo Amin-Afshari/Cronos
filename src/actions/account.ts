@@ -13,7 +13,16 @@ import {
 } from "@/lib/recovery";
 import { attachTelegramId, setSessionForProfile } from "@/lib/session";
 
-type Result = { ok: true } | { ok: false; error: string };
+export type Result = { ok: true } | { ok: false; error: string };
+
+/**
+ * How the code is being used.
+ *
+ * - "signin": the person is adding another device. The other sessions stay.
+ * - "recover": the person lost access or suspects the account was taken.
+ *   Every other session is signed out.
+ */
+export type AccessMode = "signin" | "recover";
 
 const REQUEST_COOLDOWN_MS = 60 * 1000;
 const MAX_ATTEMPTS = 5;
@@ -24,8 +33,12 @@ function safeEqualHex(a: string, b: string): boolean {
   return timingSafeEqual(Buffer.from(a, "hex"), Buffer.from(b, "hex"));
 }
 
-/** Step one: look up the phone and send a code through the linked bot chat. */
-export async function requestRecoveryCode(phoneInput: string): Promise<Result> {
+/**
+ * Step one: look up the phone and send a one-time code to the linked Telegram
+ * chat. Accounts without a Telegram link get their code from the bot instead,
+ * which verifies the number through contact sharing.
+ */
+export async function requestAccountCode(phoneInput: string): Promise<Result> {
   const phone = normalizePhone(phoneInput);
   if (!phone) return { ok: false, error: "phoneInvalid" };
 
@@ -38,7 +51,7 @@ export async function requestRecoveryCode(phoneInput: string): Promise<Result> {
     return { ok: false, error: "tooManyRequests" };
   }
 
-  // Existing linked accounts recover through their linked Telegram chat.
+  // Accounts linked to Telegram get the code in their Telegram chat.
   if (profile.telegramId) {
     const code = newRecoveryCode();
     await prisma.profile.update({
@@ -63,10 +76,15 @@ export async function requestRecoveryCode(phoneInput: string): Promise<Result> {
   return { ok: false, error: "needsBot" };
 }
 
-/** Step two: exchange the code for this browser's session. */
-export async function verifyRecoveryCode(
+/**
+ * Step two: exchange the code for this device's session.
+ *
+ * The account keeps its other devices unless this is a recovery.
+ */
+export async function verifyAccountCode(
   phoneInput: string,
   code: string,
+  mode: AccessMode = "signin",
 ): Promise<Result> {
   const phone = normalizePhone(phoneInput);
   if (!phone) return { ok: false, error: "phoneInvalid" };
@@ -93,7 +111,7 @@ export async function verifyRecoveryCode(
     return { ok: false, error: "codeInvalid" };
   }
 
-  // Bot-assisted recovery proves control of this Telegram chat; link it.
+  // Bot-assisted access proves control of this Telegram chat; link it.
   // The bot keeps a placeholder profile for its chat, so the Telegram id has
   // to be moved over rather than assigned (it is unique).
   if (!profile.telegramId && profile.recoveryTelegramId) {
@@ -111,12 +129,16 @@ export async function verifyRecoveryCode(
     },
   });
 
-  // This device gets its own session. The other sessions are revoked: a
-  // recovery usually means the account may have been exposed.
+  // This device gets its own session.
   const token = await setSessionForProfile(profile.id);
-  await prisma.session.deleteMany({
-    where: { profileId: profile.id, token: { not: token } },
-  });
+
+  // A recovery means the account may have been exposed, so every other
+  // device is signed out. A plain sign-in leaves them alone.
+  if (mode === "recover") {
+    await prisma.session.deleteMany({
+      where: { profileId: profile.id, token: { not: token } },
+    });
+  }
 
   revalidatePath("/", "layout");
   redirect("/");

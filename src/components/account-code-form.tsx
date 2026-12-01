@@ -5,7 +5,11 @@ import { useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import type { FormEvent } from "react";
 import { useActionState, useEffect, useState } from "react";
-import { requestRecoveryCode, verifyRecoveryCode } from "@/actions/recovery";
+import {
+  type AccessMode,
+  requestAccountCode,
+  verifyAccountCode,
+} from "@/actions/account";
 import { ClockSpinner } from "@/components/clock-spinner";
 import { PhoneInput } from "@/components/phone-input";
 import { Button } from "@/components/ui/button";
@@ -20,7 +24,11 @@ const BOT_USERNAME = (process.env.NEXT_PUBLIC_TELEGRAM_BOT_USERNAME ?? "").repla
   "",
 );
 
-export function RecoveryForm() {
+/**
+ * Phone number → one-time code. Shared by the sign-in page and the recovery
+ * page; the only difference is what happens to the other devices afterwards.
+ */
+export function AccountCodeForm({ mode }: { mode: AccessMode }) {
   const t = useTranslations("recovery");
   const tError = useTranslations("errors");
   const searchParams = useSearchParams();
@@ -43,9 +51,10 @@ export function RecoveryForm() {
 
   const [verifyState, verifyAction, verifying] = useActionState<State, FormData>(
     async (_prev, formData) => {
-      const res = await verifyRecoveryCode(
+      const res = await verifyAccountCode(
         String(formData.get("phone") ?? ""),
         String(formData.get("code") ?? ""),
+        mode,
       );
       return res.ok ? null : { ok: false as const, error: res.error };
     },
@@ -57,7 +66,7 @@ export function RecoveryForm() {
     setBusy(true);
     setRequestError(null);
 
-    const res = await requestRecoveryCode(phone);
+    const res = await requestAccountCode(phone);
     setBusy(false);
 
     if (res.ok) {
@@ -68,7 +77,7 @@ export function RecoveryForm() {
       return;
     }
     if (res.error === "needsBot") {
-      // Not a failure: this account recovers through the bot.
+      // Not a failure: this account gets its code from the bot.
       setPhoneConfirmed(true);
       setNeedsBot(true);
       setStep("code");
@@ -103,8 +112,8 @@ export function RecoveryForm() {
           </>
         ) : (
           <div className="space-y-2">
-            <Label htmlFor="recovery-phone">{t("phone")}</Label>
-            <PhoneInput id="recovery-phone" value={phone} onChange={setPhone} />
+            <Label htmlFor="account-phone">{t("phone")}</Label>
+            <PhoneInput id="account-phone" value={phone} onChange={setPhone} />
             <p className="text-muted-foreground text-xs">{t("phoneHint")}</p>
           </div>
         )}
@@ -144,9 +153,9 @@ export function RecoveryForm() {
         ) : null}
 
         <div className="space-y-2">
-          <Label htmlFor="recovery-code">{t("code")}</Label>
+          <Label htmlFor="account-code">{t("code")}</Label>
           <Input
-            id="recovery-code"
+            id="account-code"
             name="code"
             inputMode="numeric"
             autoComplete="one-time-code"
@@ -172,8 +181,10 @@ export function RecoveryForm() {
         >
           {verifying ? (
             <ClockSpinner size={18} color="var(--primary-foreground)" />
-          ) : (
+          ) : mode === "recover" ? (
             t("restore")
+          ) : (
+            t("signInAction")
           )}
         </Button>
       </form>
@@ -183,8 +194,8 @@ export function RecoveryForm() {
   return (
     <form onSubmit={submitPhone} className="flex flex-col gap-5">
       <div className="space-y-2">
-        <Label htmlFor="recovery-phone">{t("phone")}</Label>
-        <PhoneInput id="recovery-phone" value={phone} onChange={setPhone} />
+        <Label htmlFor="account-phone">{t("phone")}</Label>
+        <PhoneInput id="account-phone" value={phone} onChange={setPhone} />
         <p className="text-muted-foreground text-xs">{t("phoneHint")}</p>
       </div>
 

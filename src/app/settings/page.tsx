@@ -112,15 +112,17 @@ async function SettingsContent({
           </div>
           <div className="border-border/60 flex items-start justify-between gap-4 border-t pt-4">
             <div>
-              <p className="text-sm">{t("recovery")}</p>
-              <p className="text-muted-foreground text-[11px]">{t("recoverHint")}</p>
+              <p className="text-sm">{t("signInElsewhere")}</p>
+              <p className="text-muted-foreground text-[11px]">
+                {t("signInElsewhereHint")}
+              </p>
             </div>
             <Link
-              href="/recover"
+              href="/signin"
               prefetch={false}
               className="text-primary text-sm hover:underline"
             >
-              {t("recoverLink")}
+              {t("signInElsewhereLink")}
             </Link>
           </div>
           <DeviceList devices={devices} />
