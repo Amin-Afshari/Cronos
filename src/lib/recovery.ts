@@ -34,7 +34,7 @@ export async function sendTelegramCode(
       headers: { "content-type": "application/json" },
       body: JSON.stringify({
         chat_id: telegramId.toString(),
-        text: `Your Cronos recovery code is ${code}. It expires in 10 minutes.`,
+        text: `Your Cronos sign-in code is ${code}. It expires in 10 minutes.`,
       }),
       cache: "no-store",
     });

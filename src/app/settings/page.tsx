@@ -28,7 +28,7 @@ export async function generateMetadata() {
 export default function SettingsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ telegram?: string }>;
+  searchParams: Promise<{ telegram?: string; devices?: string }>;
 }) {
   return (
     <Suspense fallback={<SettingsSkeleton />}>
@@ -40,20 +40,20 @@ export default function SettingsPage({
 async function SettingsContent({
   searchParams,
 }: {
-  searchParams: Promise<{ telegram?: string }>;
+  searchParams: Promise<{ telegram?: string; devices?: string }>;
 }) {
   await io();
 
   const profile = await getCurrentProfile();
   if (!profile) redirect("/onboarding");
   const t = await getTranslations("settings");
-  const { telegram } = await searchParams;
+  const { telegram, devices } = await searchParams;
   const botUsername = process.env.NEXT_PUBLIC_TELEGRAM_BOT_USERNAME?.replace(/^@/, "");
   const botUrl = botUsername ? `https://t.me/${botUsername}?start=link` : null;
 
   const sessions = await getCurrentSessions();
   const currentSessionId = (await getCurrentSession())?.id ?? null;
-  const devices = sessions.map((session) => ({
+  const deviceRows = sessions.map((session) => ({
     id: session.id,
     label: deviceLabel(session.userAgent),
     lastUsedAt: session.lastUsedAt.toISOString(),
@@ -125,7 +125,7 @@ async function SettingsContent({
               {t("signInElsewhereLink")}
             </Link>
           </div>
-          <DeviceList devices={devices} />
+          <DeviceList devices={deviceRows} review={devices === "review"} />
         </CardContent>
       </Card>
     </div>

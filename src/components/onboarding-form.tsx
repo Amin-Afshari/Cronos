@@ -92,7 +92,7 @@ export function OnboardingForm() {
           <p className="text-destructive">{tError(state.error)}</p>
           {state.error === "phoneTaken" && (
             <Link
-              href={`/recover?phone=${encodeURIComponent(phone)}`}
+              href={`/signin?phone=${encodeURIComponent(phone)}`}
               className="text-primary hover:underline"
             >
               {t("recoverAccount")}

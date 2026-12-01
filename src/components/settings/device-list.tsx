@@ -15,9 +15,16 @@ export interface DeviceRow {
 
 /**
  * The signed-in devices. Every browser and every Telegram Mini App has its own
- * session, so each one can be signed out on its own.
+ * session, so each one can be signed out on its own — and a stranger in the
+ * list can be evicted in one click.
  */
-export function DeviceList({ devices }: { devices: DeviceRow[] }) {
+export function DeviceList({
+  devices,
+  review = false,
+}: {
+  devices: DeviceRow[];
+  review?: boolean;
+}) {
   const t = useTranslations("settings");
   const locale = useLocale();
   const [pending, startTransition] = useTransition();
@@ -48,6 +55,13 @@ export function DeviceList({ devices }: { devices: DeviceRow[] }) {
           </Button>
         )}
       </div>
+
+      {review && (
+        <div className="space-y-2 border border-amber-500/40 bg-amber-500/5 px-3 py-2">
+          <p className="text-sm">{t("reviewTitle")}</p>
+          <p className="text-muted-foreground text-[11px]">{t("reviewHint")}</p>
+        </div>
+      )}
 
       <ul className="space-y-2">
         {devices.map((device) => (

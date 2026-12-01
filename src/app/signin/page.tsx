@@ -12,9 +12,11 @@ export async function generateMetadata() {
 }
 
 /**
- * Signing in. Telegram first: it is the account, so it is the fastest way
- * back in and needs no typing. The one-time code is the fallback for people
- * who have not linked Telegram yet.
+ * Getting back into Cronos.
+ *
+ * There is one door, not two: Telegram (the account itself) or a one-time
+ * code. If someone else got into the account, "Sign out other devices" in
+ * Settings evicts them.
  */
 export default async function SignInPage() {
   const t = await getTranslations("signin");
@@ -72,25 +74,23 @@ export default async function SignInPage() {
       <div>
         <p className="text-sm font-medium">{t("codeTitle")}</p>
         <p className="text-muted-foreground mt-1 mb-4 text-xs">{t("codeHint")}</p>
-        <AccountCodeForm mode="signin" />
+        <AccountCodeForm />
       </div>
 
-      <div className="flex flex-col items-center gap-2">
-        <Link
-          href="/onboarding"
-          prefetch={false}
-          className="text-primary text-sm hover:underline"
-        >
-          {t("newHere")}
+      <p className="text-muted-foreground border px-3 py-2 text-xs">
+        {t("someoneElse")}{" "}
+        <Link href="/settings" className="text-primary hover:underline">
+          {t("devicesLink")}
         </Link>
-        <Link
-          href="/recover"
-          prefetch={false}
-          className="text-muted-foreground text-xs hover:underline"
-        >
-          {t("lostAccess")}
-        </Link>
-      </div>
+      </p>
+
+      <Link
+        href="/onboarding"
+        prefetch={false}
+        className="text-primary text-center text-sm hover:underline"
+      >
+        {t("newHere")}
+      </Link>
     </div>
   );
 }

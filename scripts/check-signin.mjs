@@ -1,5 +1,5 @@
-// Smoke tests for the sign-in and recovery pages. Needs a running server:
-//   npm run build && npm start   (in another terminal)
+// Smoke tests for the sign-in page and the device list. Needs a running
+// server: npm run build && npm start   (in another terminal)
 //   npm run check:signin
 import pg from "pg";
 
@@ -29,7 +29,11 @@ async function get(path, cookie) {
     headers: cookie ? { cookie } : {},
     redirect: "manual",
   });
-  return { status: r.status, location: r.headers.get("location"), body: await r.text() };
+  return {
+    status: r.status,
+    location: r.headers.get("location"),
+    body: await r.text(),
+  };
 }
 
 console.log("\n[1] /signin as a signed-out visitor");
@@ -38,16 +42,18 @@ check("/signin renders", signin.status === 200);
 check("offers Telegram first", signin.body.includes("Continue with Telegram"));
 check("shows the bot deep link", signin.body.includes("t.me/"));
 check("offers the one-time code too", signin.body.includes("Use a one-time code"));
-check("links to recovery", signin.body.includes("/recover"));
+check(
+  "points at signing other devices out",
+  signin.body.includes("Sign out other devices"),
+);
 check("links to onboarding", signin.body.includes("/onboarding"));
 
-console.log("\n[2] /recover as a signed-out visitor");
+console.log("\n[2] /recover is gone: it sends you to sign in");
 const recover = await get("/recover");
-check("/recover renders", recover.status === 200);
-check("warns about other devices", recover.body.includes("signs out every other device"));
 check(
-  "offers plain sign-in instead",
-  recover.body.includes("Just want to add a device?"),
+  "/recover redirects to /signin",
+  (recover.status === 307 && recover.location === "/signin") ||
+    recover.body.includes("NEXT_REDIRECT;replace;/signin;307"),
 );
 
 console.log("\n[3] /signin while already signed in");
@@ -59,17 +65,43 @@ check(
 );
 
 console.log("\n[4] the rest of the app points at sign-in");
+const onboarding = await get("/onboarding");
+check("/onboarding offers sign-in", onboarding.body.includes("/signin"));
 check(
-  "/recover renders when signed in",
-  (await get("/recover", `CRONOS_USER=${session.token}`)).status === 200,
+  "/onboarding's taken-number link goes to /signin",
+  !onboarding.body.includes("/recover?phone="),
 );
-check("/onboarding offers sign-in", (await get("/onboarding")).body.includes("/signin"));
 const settings = await get("/settings", `CRONOS_USER=${session.token}`);
 check(
   "/settings says 'Sign in on another device'",
   settings.body.includes("Sign in on another device"),
 );
 check("/settings links to /signin", settings.body.includes('href="/signin"'));
+check("/settings lists the devices", settings.body.includes("Signed-in devices"));
+check(
+  "/settings can sign out other devices",
+  settings.body.includes("Sign out other devices"),
+);
+check(
+  "/settings can sign out this device",
+  settings.body.includes("Sign out this device"),
+);
+
+console.log("\n[5] the device review prompt only shows when asked for");
+const REVIEW_MARKER = "border-amber-500/40";
+check("plain /settings has no review prompt", !settings.body.includes(REVIEW_MARKER));
+check(
+  "?devices=review shows the prompt",
+  (await get("/settings?devices=review", `CRONOS_USER=${session.token}`)).body.includes(
+    REVIEW_MARKER,
+  ),
+);
+check(
+  "any other value does not trigger it",
+  !(await get("/settings?devices=other", `CRONOS_USER=${session.token}`)).body.includes(
+    REVIEW_MARKER,
+  ),
+);
 
 await pool.end();
 console.log(`\n${pass} passed, ${fail} failed`);

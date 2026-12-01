@@ -5,11 +5,7 @@ import { useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import type { FormEvent } from "react";
 import { useActionState, useEffect, useState } from "react";
-import {
-  type AccessMode,
-  requestAccountCode,
-  verifyAccountCode,
-} from "@/actions/account";
+import { requestAccountCode, verifyAccountCode } from "@/actions/account";
 import { ClockSpinner } from "@/components/clock-spinner";
 import { PhoneInput } from "@/components/phone-input";
 import { Button } from "@/components/ui/button";
@@ -25,11 +21,11 @@ const BOT_USERNAME = (process.env.NEXT_PUBLIC_TELEGRAM_BOT_USERNAME ?? "").repla
 );
 
 /**
- * Phone number → one-time code. Shared by the sign-in page and the recovery
- * page; the only difference is what happens to the other devices afterwards.
+ * Phone number → one-time code. The one way to get back into an account
+ * without Telegram, and the way back in when a device is lost.
  */
-export function AccountCodeForm({ mode }: { mode: AccessMode }) {
-  const t = useTranslations("recovery");
+export function AccountCodeForm() {
+  const t = useTranslations("signin");
   const tError = useTranslations("errors");
   const searchParams = useSearchParams();
 
@@ -54,7 +50,6 @@ export function AccountCodeForm({ mode }: { mode: AccessMode }) {
       const res = await verifyAccountCode(
         String(formData.get("phone") ?? ""),
         String(formData.get("code") ?? ""),
-        mode,
       );
       return res.ok ? null : { ok: false as const, error: res.error };
     },
@@ -181,8 +176,6 @@ export function AccountCodeForm({ mode }: { mode: AccessMode }) {
         >
           {verifying ? (
             <ClockSpinner size={18} color="var(--primary-foreground)" />
-          ) : mode === "recover" ? (
-            t("restore")
           ) : (
             t("signInAction")
           )}

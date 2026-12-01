@@ -15,15 +15,6 @@ import { attachTelegramId, setSessionForProfile } from "@/lib/session";
 
 export type Result = { ok: true } | { ok: false; error: string };
 
-/**
- * How the code is being used.
- *
- * - "signin": the person is adding another device. The other sessions stay.
- * - "recover": the person lost access or suspects the account was taken.
- *   Every other session is signed out.
- */
-export type AccessMode = "signin" | "recover";
-
 const REQUEST_COOLDOWN_MS = 60 * 1000;
 const MAX_ATTEMPTS = 5;
 
@@ -79,12 +70,12 @@ export async function requestAccountCode(phoneInput: string): Promise<Result> {
 /**
  * Step two: exchange the code for this device's session.
  *
- * The account keeps its other devices unless this is a recovery.
+ * Signing in never touches the other devices. If someone else got into the
+ * account, "Sign out other devices" in Settings is the way to evict them.
  */
 export async function verifyAccountCode(
   phoneInput: string,
   code: string,
-  mode: AccessMode = "signin",
 ): Promise<Result> {
   const phone = normalizePhone(phoneInput);
   if (!phone) return { ok: false, error: "phoneInvalid" };
@@ -129,17 +120,11 @@ export async function verifyAccountCode(
     },
   });
 
-  // This device gets its own session.
-  const token = await setSessionForProfile(profile.id);
+  // This device gets its own session. The others are left alone: signing in
+  // is not a reason to lock the person out of their own laptop.
+  await setSessionForProfile(profile.id);
 
-  // A recovery means the account may have been exposed, so every other
-  // device is signed out. A plain sign-in leaves them alone.
-  if (mode === "recover") {
-    await prisma.session.deleteMany({
-      where: { profileId: profile.id, token: { not: token } },
-    });
-  }
-
+  // Land on the device list: this is the moment to spot a stranger.
   revalidatePath("/", "layout");
-  redirect("/");
+  redirect("/settings?devices=review");
 }
