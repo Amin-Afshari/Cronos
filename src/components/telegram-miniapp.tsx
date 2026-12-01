@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { useEffect } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 
 interface TelegramWebApp {
@@ -17,28 +17,37 @@ declare global {
   }
 }
 
-// Module-level so a refresh after the cookie is set does not loop.
-let attempted = false;
+const MAX_ATTEMPTS = 3;
 
 /**
  * When Cronos is opened inside Telegram, swap the anonymous session for the
  * profile linked to that Telegram account. Harmless in a normal browser:
  * without initData it does nothing.
+ *
+ * Retries a few times because the first request can race with the Mini App
+ * initialising, and a failed attempt must not leave the user anonymous.
  */
 export function TelegramMiniApp() {
   const router = useRouter();
   const t = useTranslations("settings");
+  const [attempt, setAttempt] = useState(1);
+  const busy = useRef(false);
+
+  const retry = useCallback(() => {
+    setAttempt((n) => (n < MAX_ATTEMPTS ? n + 1 : n));
+  }, []);
 
   useEffect(() => {
-    if (attempted) return;
+    if (attempt > MAX_ATTEMPTS) return;
     const app = window.Telegram?.WebApp;
     const initData = app?.initData;
     if (!app || !initData) return;
 
-    attempted = true;
+    busy.current = true;
     app.ready?.();
     app.expand?.();
 
+    let cancelled = false;
     void (async () => {
       try {
         const response = await fetch("/api/telegram/session", {
@@ -49,16 +58,27 @@ export function TelegramMiniApp() {
         const data = (await response.json().catch(() => ({}))) as {
           error?: string;
         };
+        if (cancelled) return;
         if (response.ok) {
           router.refresh();
           return;
         }
-        if (data.error === "telegram_conflict") toast.error(t("telegramConflict"));
+        if (data.error === "telegram_conflict") {
+          toast.error(t("telegramConflict"));
+          return; // retrying will not help
+        }
+        retry();
       } catch {
-        // Offline or blocked — the rest of the app still works anonymously.
+        if (!cancelled) retry();
+      } finally {
+        busy.current = false;
       }
     })();
-  }, [router, t]);
+
+    return () => {
+      cancelled = true;
+    };
+  }, [attempt, router, t, retry]);
 
   return null;
 }

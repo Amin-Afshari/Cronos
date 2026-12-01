@@ -284,6 +284,10 @@
     "signInAction": "Sign in",
     "someoneElse": "Think someone else has access to your account?",
     "devicesLink": "Sign out other devices",
-    "newHere": "New here? Start onboarding"
+    "newHere": "New here? Start onboarding",
+    "miniAppTitle": "Open Cronos in Telegram",
+    "miniAppHint": "Fastest way in: the Mini App signs you in with your Telegram account automatically. No link, no code.",
+    "miniAppButton": "Open in Telegram",
+    "browserLinkButton": "Or get a link for your browser"
   }
 }

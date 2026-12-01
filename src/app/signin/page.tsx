@@ -12,11 +12,9 @@ export async function generateMetadata() {
 }
 
 /**
- * Getting back into Cronos.
- *
- * There is one door, not two: Telegram (the account itself) or a one-time
- * code. If someone else got into the account, "Sign out other devices" in
- * Settings evicts them.
+ * Getting back into Cronos. Telegram is the account, so opening Cronos inside
+ * Telegram is the fastest way back in — initData signs the Mini App in with no
+ * link and no code. The browser link and one-time code are the fallbacks.
  */
 export default async function SignInPage() {
   const t = await getTranslations("signin");
@@ -28,7 +26,8 @@ export default async function SignInPage() {
     /^@/,
     "",
   );
-  const botUrl = botUsername ? `https://t.me/${botUsername}?start=link` : null;
+  const miniAppUrl = botUsername ? `https://t.me/${botUsername}?startapp=login` : null;
+  const botLinkUrl = botUsername ? `https://t.me/${botUsername}?start=link` : null;
 
   return (
     <div className="mx-auto flex max-w-sm flex-col gap-6 py-12">
@@ -46,22 +45,32 @@ export default async function SignInPage() {
         <p className="text-muted-foreground mt-2 text-sm">{t("hint")}</p>
       </div>
 
-      {botUrl && (
+      {miniAppUrl && (
         <div className="border-border/60 bg-muted/30 space-y-3 border p-4">
           <div className="flex items-center gap-2">
             <MessageCircleIcon className="text-primary size-4 shrink-0" />
-            <p className="text-sm font-medium">{t("telegramTitle")}</p>
+            <p className="text-sm font-medium">{t("miniAppTitle")}</p>
           </div>
-          <p className="text-muted-foreground text-xs">{t("telegramHint")}</p>
+          <p className="text-muted-foreground text-xs">{t("miniAppHint")}</p>
           <a
-            href={botUrl}
+            href={miniAppUrl}
             target="_blank"
             rel="noopener noreferrer"
-            className="border-border bg-background hover:bg-muted flex h-9 items-center justify-center gap-2 border text-sm font-medium transition-colors"
+            className="bg-primary text-primary-foreground hover:bg-primary/80 flex h-9 items-center justify-center gap-2 text-sm font-medium transition-colors"
           >
-            {t("telegramButton")}
-            {botUsername && <span className="text-primary">@{botUsername}</span>}
+            {t("miniAppButton")}
+            {botUsername && <span className="opacity-80">@{botUsername}</span>}
           </a>
+          {botLinkUrl && (
+            <a
+              href={botLinkUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-primary block text-center text-xs hover:underline"
+            >
+              {t("browserLinkButton")}
+            </a>
+          )}
         </div>
       )}
 
