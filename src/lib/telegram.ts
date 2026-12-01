@@ -30,20 +30,25 @@ export interface TelegramUser {
 
 /**
  * Sign a one-time link the bot can hand to a browser:
- *   https://app/link?t=<telegramId>.<exp>.<hmac>
- * Short-lived by default; the signature covers the expiry so it cannot be
- * stretched, and the bot token never leaves the server.
+ *   https://app/link?t=<telegramId>.<exp>.<nonce>.<hmac>
+ * Short-lived by default; the signature covers the expiry and the nonce, so
+ * neither can be stretched, and the bot token never leaves the server.
+ *
+ * The nonce makes every link unique, even two generated in the same second,
+ * so a single-use check never rejects a link the user has just been sent.
  */
 export function signTelegramLink(
   telegramId: bigint | string | number,
   ttlSeconds = 5 * 60,
+  nonce?: string,
 ): string {
   const id = String(telegramId);
   const exp = Math.floor(Date.now() / 1000) + ttlSeconds;
+  const n = nonce ?? crypto.randomUUID().replace(/-/g, "").slice(0, 16);
   const sig = createHmac("sha256", telegramBotToken())
-    .update(`link:${id}:${exp}`)
+    .update(`link:${id}:${exp}:${n}`)
     .digest("hex");
-  return `${id}.${exp}.${sig}`;
+  return `${id}.${exp}.${n}.${sig}`;
 }
 
 /** Stable hash of a link token, stored on the profile to make it single-use. */
@@ -55,11 +60,28 @@ export function verifyTelegramLink(token: string): { telegramId: bigint } | null
   const secret = telegramBotToken();
   if (!secret || !token) return null;
 
-  const [id, exp, sig] = token.split(".");
+  const parts = token.split(".");
+  let id: string;
+  let exp: string;
+  let sig: string;
+  let payload: string;
+
+  if (parts.length === 4) {
+    // Current format: id.exp.nonce.sig
+    [id, exp, , sig] = parts;
+    payload = `link:${id}:${exp}:${parts[2]}`;
+  } else if (parts.length === 3) {
+    // Older links, without a nonce.
+    [id, exp, sig] = parts;
+    payload = `link:${id}:${exp}`;
+  } else {
+    return null;
+  }
+
   if (!id || !exp || !sig || !/^\d+$/.test(id) || !/^\d+$/.test(exp)) return null;
   if (Number(exp) < Math.floor(Date.now() / 1000)) return null;
 
-  const expected = createHmac("sha256", secret).update(`link:${id}:${exp}`).digest("hex");
+  const expected = createHmac("sha256", secret).update(payload).digest("hex");
   if (!safeEqualHex(expected, sig)) return null;
 
   return { telegramId: BigInt(id) };
