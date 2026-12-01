@@ -96,7 +96,65 @@ const dup = await pool
   .catch((e) => e.code);
 check("duplicate telegramId rejected (SQLSTATE 23505)", dup === "23505");
 
-await pool.query('DELETE FROM "Profile" WHERE id = ANY($1)', [[id, otherId]]);
+console.log("\n[6] bot placeholder profile is folded in, not a crash");
+const chatId = String(randomInt(100000000, 999999999));
+const webId = randomInt(1e12, 9e12).toString();
+const botId = randomInt(1e12, 9e12).toString();
+const phone2 = `+98935${String(randomInt(1000000, 9999999))}`;
+
+// The bot creates a placeholder for the chat...
+await pool.query(
+  `INSERT INTO "Profile" (id, name, "birthDate", "lifespanYears", "telegramId", "createdAt", "updatedAt")
+   VALUES ($1, '', '2000-01-01', 80, $2, NOW(), NOW())`,
+  [botId, chatId],
+);
+// ...and the web account with the phone has no Telegram link.
+await pool.query(
+  `INSERT INTO "Profile" (id, name, "birthDate", "lifespanYears", phone, "createdAt", "updatedAt")
+   VALUES ($1, 'Web User', '1990-01-01', 80, $2, NOW(), NOW())`,
+  [webId, phone2],
+);
+// A to-do recorded in the bot belongs to the placeholder.
+await pool.query(
+  `INSERT INTO "Todo" (id, "userId", kind, "startDate", title, done, "createdAt")
+   VALUES ($1, $2, 'DAY', '2026-01-01', 'From the bot', false, NOW())`,
+  [randomInt(1e12, 9e12).toString(), botId],
+);
+
+// Recovery links telegramId onto the web profile (the step that crashed).
+let crash = null;
+try {
+  const holder = (
+    await pool.query('SELECT * FROM "Profile" WHERE "telegramId" = $1', [chatId])
+  ).rows[0];
+  if (holder && holder.id !== webId) {
+    await pool.query('UPDATE "Todo" SET "userId" = $1 WHERE "userId" = $2', [
+      webId,
+      holder.id,
+    ]);
+    await pool.query('DELETE FROM "Profile" WHERE id = $1', [holder.id]);
+  }
+  await pool.query('UPDATE "Profile" SET "telegramId" = $1 WHERE id = $2', [
+    chatId,
+    webId,
+  ]);
+} catch (e) {
+  crash = e.code;
+}
+check("no unique-constraint crash", crash === null);
+const moved = (await pool.query('SELECT * FROM "Profile" WHERE id = $1', [webId]))
+  .rows[0];
+check("telegramId moved to the web profile", String(moved.telegramId) === chatId);
+const placeholder = (await pool.query('SELECT * FROM "Profile" WHERE id = $1', [botId]))
+  .rows[0];
+check("bot placeholder removed", !placeholder);
+const movedTodo = (await pool.query('SELECT * FROM "Todo" WHERE "userId" = $1', [webId]))
+  .rows[0];
+check("bot to-do survived the merge", Boolean(movedTodo));
+
+await pool.query('DELETE FROM "Profile" WHERE id = ANY($1)', [
+  [id, otherId, webId, botId],
+]);
 
 console.log(`\n${pass} passed, ${fail} failed`);
 await pool.end();

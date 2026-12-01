@@ -137,6 +137,37 @@ export function getProfileByTelegramId(telegramId: bigint) {
 }
 
 /**
+ * Give `telegramId` to the profile `profileId`.
+ *
+ * The Telegram bot creates a placeholder profile for every chat it sees, so
+ * `telegramId` is usually already taken by that placeholder. Because the
+ * column is unique, the placeholder has to be folded into the real account
+ * first, otherwise linking fails with a unique-constraint error.
+ *
+ * Returns false when a real (non-placeholder) account already owns the
+ * Telegram account; that account is left untouched.
+ */
+export async function attachTelegramId(
+  profileId: string,
+  telegramId: bigint,
+): Promise<boolean> {
+  const holder = await prisma.profile.findUnique({ where: { telegramId } });
+  if (holder && holder.id !== profileId) {
+    const isPlaceholder = !holder.name && !holder.phone;
+    if (!isPlaceholder) return false;
+
+    await foldRowsInto(holder.id, profileId);
+    await prisma.profile.delete({ where: { id: holder.id } });
+  }
+
+  await prisma.profile.update({
+    where: { id: profileId },
+    data: { telegramId },
+  });
+  return true;
+}
+
+/**
  * Find the profile for a Telegram account, creating a blank one if needed.
  * `locale` follows the Telegram client language so the bot replies in the
  * language the person actually uses.
@@ -172,7 +203,7 @@ export async function getOrCreateTelegramProfile(input: {
  * Move every row owned by `sourceId` onto `targetId`, dropping period names
  * that would collide with the target's own (the target wins).
  */
-async function foldRowsInto(sourceId: string, targetId: string) {
+export async function foldRowsInto(sourceId: string, targetId: string) {
   const [sourceMetas, targetMetas] = await Promise.all([
     prisma.periodMeta.findMany({ where: { userId: sourceId } }),
     prisma.periodMeta.findMany({ where: { userId: targetId } }),

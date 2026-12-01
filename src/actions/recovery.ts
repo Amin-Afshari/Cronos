@@ -13,7 +13,7 @@ import {
   recoveryCodeTtl,
   sendTelegramCode,
 } from "@/lib/recovery";
-import { newSessionToken } from "@/lib/session";
+import { attachTelegramId, newSessionToken } from "@/lib/session";
 
 type Result = { ok: true } | { ok: false; error: string };
 
@@ -104,7 +104,6 @@ export async function verifyRecoveryCode(
     recoveryAttempts: number;
     recoveryRequestedAt: null;
     sessionToken: string;
-    telegramId?: bigint;
   } = {
     recoveryCodeHash: null,
     recoveryCodeExpiresAt: null,
@@ -113,9 +112,12 @@ export async function verifyRecoveryCode(
     recoveryRequestedAt: null,
     sessionToken: token,
   };
+
   // Bot-assisted recovery proves control of this Telegram chat; link it.
+  // The bot keeps a placeholder profile for its chat, so the Telegram id has
+  // to be moved over rather than assigned (it is unique).
   if (!profile.telegramId && profile.recoveryTelegramId) {
-    updateData.telegramId = profile.recoveryTelegramId;
+    await attachTelegramId(profile.id, profile.recoveryTelegramId);
   }
 
   await prisma.profile.update({
