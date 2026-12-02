@@ -142,10 +142,25 @@ Period anchors are stored as local ISO day strings (`YYYY-MM-DD`). Year, month a
 
 ### Database migrations
 
-The web app runs `prisma migrate deploy` as part of its Vercel build via
-`vercel.json` (`"buildCommand": "prisma migrate deploy && next build"`), so
-migrations are applied automatically on every production deploy. Local builds
-use `npm run build` (`next build`) and are expected to point at a local database.
+The web app runs `prisma generate && prisma migrate deploy && next build` on
+Vercel via `vercel.json`, so migrations are applied automatically on every
+production deploy. Local builds use `npm run build` (`next build`).
+
+**Set `DIRECT_URL` on Vercel to Neon's non-pooled connection string.**
+App queries use `DATABASE_URL` (Neon's pooler), but migrations need a direct
+connection — the pooler can time out from a build environment (`P1002`). If
+`DIRECT_URL` is unset, `prisma.config.ts` strips `-pooler` from `DATABASE_URL`
+as a fallback, but an explicit value is recommended.
+
+If a previous deploy was interrupted, Prisma's migration advisory lock can be
+left held and the next deploy will time out acquiring it. Clear it once from a
+machine that can reach the database:
+
+```sql
+SELECT pg_terminate_backend(pid)
+FROM pg_locks
+WHERE locktype = 'advisory' AND granted AND objid = 72707369;
+```
 
 ## Contributing
 
