@@ -288,6 +288,7 @@
     "miniAppTitle": "Open Cronos in Telegram",
     "miniAppHint": "Fastest way in: the Mini App signs you in with your Telegram account automatically. No link, no code.",
     "miniAppButton": "Open in Telegram",
-    "browserLinkButton": "Or get a link for your browser"
+    "browserLinkButton": "Or get a link for your browser",
+    "signingInHint": "Opening Cronos inside Telegram — you will be signed in automatically."
   }
 }

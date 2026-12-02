@@ -111,6 +111,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <head>
         {/* biome-ignore lint/security/noDangerouslySetInnerHtml: static inline bootstrap, no user input */}
         <script dangerouslySetInnerHTML={{ __html: dirBootstrap }} />
+        {/* Telegram's Mini App SDK: without it window.Telegram.WebApp is
+            missing, so initData is never read and the Mini App can't sign in. */}
+        <script src="https://telegram.org/js/telegram-web-app.js" async />
       </head>
       <body
         className="relative flex min-h-full flex-col"
