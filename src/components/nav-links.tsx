@@ -28,6 +28,19 @@ export function NavLinks({ labels }: NavLinksProps) {
 
   return (
     <nav className="hidden items-center gap-1 text-sm md:flex">
+      <Link
+        href="/"
+        aria-label={labels.home}
+        prefetch={false}
+        className={cn(
+          "flex size-8 items-center justify-center rounded-lg transition-colors",
+          pathname === "/"
+            ? "nav-link-active text-primary"
+            : "text-muted-foreground hover:bg-muted hover:text-foreground",
+        )}
+      >
+        <HouseIcon className="size-4" />
+      </Link>
       {links.map((link) => {
         const active = pathname.startsWith(link.prefix);
         return (
@@ -46,19 +59,6 @@ export function NavLinks({ labels }: NavLinksProps) {
           </Link>
         );
       })}
-      <Link
-        href="/"
-        aria-label={labels.home}
-        prefetch={false}
-        className={cn(
-          "flex size-8 items-center justify-center rounded-lg transition-colors",
-          pathname === "/"
-            ? "nav-link-active text-primary"
-            : "text-muted-foreground hover:bg-muted hover:text-foreground",
-        )}
-      >
-        <HouseIcon className="size-4" />
-      </Link>
       <Link
         href="/settings"
         aria-label={labels.settings}

@@ -28,10 +28,10 @@ export function MobileTabBar() {
   const pathname = usePathname();
 
   const items: NavItem[] = [
-    // Ordered for a right-to-left row: Today sits on the right and Settings
-    // on the left in both languages. `dir="rtl"` below forces that order.
-    { href: "/day/current", label: t("today"), icon: SunIcon, exact: true },
+    // Ordered for a right-to-left row: Home sits on the right, Today next to
+    // it, and Settings on the left in both languages (dir="rtl" below).
     { href: "/", label: t("home"), icon: HouseIcon, exact: true },
+    { href: "/day/current", label: t("today"), icon: SunIcon, exact: true },
     {
       href: "/week/current",
       label: t("week"),
