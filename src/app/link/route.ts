@@ -74,9 +74,11 @@ export async function GET(request: Request) {
   try {
     const result = await linkTelegramToCurrentUser(verified.telegramId);
 
-    // A conflict must never switch the browser to a different account.
+    // Both accounts hold real data: let the person decide what to do.
     if (result.conflict) {
-      return NextResponse.redirect(new URL("/settings?telegram=conflict", request.url));
+      return NextResponse.redirect(
+        new URL(`/link/conflict?t=${encodeURIComponent(token)}`, request.url),
+      );
     }
 
     await setSessionForProfile(result.profileId);

@@ -61,7 +61,7 @@ async function profileForSessionValue(value: string) {
   // Legacy cookie: the raw profile id instead of a session token.
   const legacy = await prisma.profile.findUnique({ where: { id: value } });
   if (legacy) {
-    await createSession(legacy.id, value);
+    await createSession(legacy.id, { token: value });
     return legacy;
   }
   return null;
@@ -115,7 +115,7 @@ export async function getCurrentUserId(): Promise<string> {
       lifespanYears: 80,
     },
   });
-  const session = await createSession(profile.id, value ?? undefined);
+  const session = await createSession(profile.id, value ? { token: value } : undefined);
   try {
     store.set(USER_COOKIE, session.token, sessionCookieOptions());
   } catch {
@@ -140,10 +140,18 @@ export async function getCurrentProfile() {
 }
 
 /** Create a session row for a profile. */
-async function createSession(profileId: string, token?: string) {
+async function createSession(
+  profileId: string,
+  options?: { token?: string; clientKey?: string },
+) {
   const userAgent = (await headers()).get("user-agent")?.slice(0, 255) ?? null;
   return prisma.session.create({
-    data: { profileId, token: token ?? newSessionToken(), userAgent },
+    data: {
+      profileId,
+      token: options?.token ?? newSessionToken(),
+      userAgent,
+      clientKey: options?.clientKey ?? null,
+    },
   });
 }
 
@@ -156,11 +164,27 @@ async function createSession(profileId: string, token?: string) {
  *
  * Only valid in a Route Handler or Server Action, where cookies can be written.
  */
-export async function setSessionForProfile(profileId: string) {
+export async function setSessionForProfile(profileId: string, clientKey?: string) {
   const store = await cookies();
   const previous = store.get(USER_COOKIE)?.value;
 
-  const session = await createSession(profileId);
+  // A stable client key (e.g. a Telegram Mini App) reuses its one session
+  // instead of creating a new row every time it is opened.
+  const existing = clientKey
+    ? await prisma.session.findUnique({
+        where: { profileId_clientKey: { profileId, clientKey } },
+      })
+    : null;
+
+  const session = existing ?? (await createSession(profileId, { clientKey }));
+
+  if (existing) {
+    await prisma.session.update({
+      where: { id: existing.id },
+      data: { lastUsedAt: new Date() },
+    });
+  }
+
   store.set(USER_COOKIE, session.token, sessionCookieOptions());
 
   if (previous && previous !== session.token) {
@@ -299,14 +323,18 @@ function hasProfileData(profile: {
   return Boolean(profile.name || profile.phone);
 }
 
-async function hasUserData(profileId: string) {
+export async function countProfileData(profileId: string) {
   const [disciplines, todos, notes, metas] = await Promise.all([
     prisma.discipline.count({ where: { userId: profileId } }),
     prisma.todo.count({ where: { userId: profileId } }),
     prisma.note.count({ where: { userId: profileId } }),
     prisma.periodMeta.count({ where: { userId: profileId } }),
   ]);
-  return disciplines + todos + notes + metas > 0;
+  return { disciplines, todos, notes, metas, total: disciplines + todos + notes + metas };
+}
+
+async function hasUserData(profileId: string) {
+  return (await countProfileData(profileId)).total > 0;
 }
 
 /**

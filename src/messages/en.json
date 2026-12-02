@@ -220,7 +220,10 @@
     "signInElsewhereHint": "Get a one-time code and use your account on a new phone or browser.",
     "signInElsewhereLink": "Sign in",
     "reviewTitle": "You just signed in on this device.",
-    "reviewHint": "If you don't recognise another device below, sign it out."
+    "reviewHint": "If you don't recognise another device below, sign it out.",
+    "reminderTitle": "Keep your data safe",
+    "reminderHint": "Link Telegram so you can sign in on any device and never lose this account.",
+    "telegramMerged": "Accounts merged. Your data from this browser is now here."
   },
   "notesPanel": {
     "title": "Experiences",
@@ -290,5 +293,20 @@
     "miniAppButton": "Open in Telegram",
     "browserLinkButton": "Or get a link for your browser",
     "signingInHint": "Opening Cronos inside Telegram — you will be signed in automatically."
+  },
+  "linkChoice": {
+    "title": "Which account should this browser use?",
+    "intro": "This Telegram account is already connected to a different Cronos account, and this browser also has its own data. Choose what should happen. You can always change this later in Settings.",
+    "currentLabel": "Account in this browser",
+    "telegramLabel": "Telegram account",
+    "unnamed": "Unnamed account",
+    "noPhone": "no phone saved",
+    "items": "{count, plural, one {# item} other {# items}}",
+    "merge": "Merge both accounts (recommended)",
+    "mergeHint": "Bring this browser's disciplines, tasks and notes into the Telegram account, then sign in there. Nothing is lost.",
+    "useTelegram": "Use the Telegram account",
+    "useTelegramHint": "Sign into the Telegram account. Anything saved in this browser will be lost.",
+    "keepCurrent": "Keep this browser's account instead",
+    "keepCurrentHint": "No changes. Telegram stays linked to the other account."
   }
 }

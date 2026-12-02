@@ -41,7 +41,9 @@ export async function POST(request: Request) {
     return NextResponse.json({ ok: false, error: "telegram_conflict" }, { status: 409 });
   }
 
-  await setSessionForProfile(result.profileId);
+  // The Mini App has no stable cookie across opens, so it reuses one session
+  // row per Telegram account instead of accumulating a session on every open.
+  await setSessionForProfile(result.profileId, `telegram:${user.id}`);
 
   return NextResponse.json({ ok: true, profileId: result.profileId });
 }

@@ -48,10 +48,13 @@ model Session {
   profileId  String
   token      String   @unique
   userAgent  String?
+  /** Stable device key, e.g. "telegram:<id>", so a Mini App reuses its session. */
+  clientKey  String?
   createdAt  DateTime @default(now())
   lastUsedAt DateTime @default(now())
   profile    Profile  @relation(fields: [profileId], references: [id], onDelete: Cascade)
 
+  @@unique([profileId, clientKey])
   @@index([profileId])
 }
 

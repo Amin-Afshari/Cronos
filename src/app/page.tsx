@@ -6,6 +6,7 @@ import Loading from "@/app/loading";
 import { DashboardYearCard } from "@/components/dashboard-year-card";
 import { PeriodSummaryCard } from "@/components/period-summary-card";
 import { RemainingHero } from "@/components/remaining";
+import { TelegramReminder } from "@/components/telegram-reminder";
 import { dirFor } from "@/i18n/config";
 import { buildDashboardYearData, calendarBoundsForProfile } from "@/lib/dashboard-year";
 import {
@@ -75,6 +76,8 @@ async function Dashboard() {
         birthDate={birthDate}
         locale={locale}
       />
+
+      <TelegramReminder />
 
       <div className="grid gap-4 lg:grid-cols-2">
         <PeriodSummaryCard kind="DAY" locale={locale} initialData={dayCard} delay={90} />
