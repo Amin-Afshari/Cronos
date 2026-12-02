@@ -299,6 +299,33 @@ function hasProfileData(profile: {
   return Boolean(profile.name || profile.phone);
 }
 
+async function hasUserData(profileId: string) {
+  const [disciplines, todos, notes, metas] = await Promise.all([
+    prisma.discipline.count({ where: { userId: profileId } }),
+    prisma.todo.count({ where: { userId: profileId } }),
+    prisma.note.count({ where: { userId: profileId } }),
+    prisma.periodMeta.count({ where: { userId: profileId } }),
+  ]);
+  return disciplines + todos + notes + metas > 0;
+}
+
+/**
+ * A profile with only a name — no phone, no Telegram link and no recorded
+ * data — is just an unfinished onboarding. It must not be treated as a real
+ * account when deciding whether linking Telegram is a conflict; otherwise a
+ * duplicate created by signing up again on another browser blocks the person
+ * from getting into their actual account.
+ */
+async function isUnfinishedProfile(profile: {
+  id: string;
+  name: string;
+  phone: string | null;
+  telegramId: bigint | null;
+}) {
+  if (profile.phone || profile.telegramId) return false;
+  return !(await hasUserData(profile.id));
+}
+
 /**
  * Attach a Telegram account to the profile in the current browser session.
  *
@@ -315,7 +342,8 @@ export async function linkTelegramToCurrentUser(telegramId: bigint): Promise<Lin
   const telegramProfile = await getProfileByTelegramId(telegramId);
 
   if (telegramProfile && telegramProfile.id !== current.id) {
-    const currentHasData = hasProfileData(current);
+    const currentHasData =
+      hasProfileData(current) && !(await isUnfinishedProfile(current));
     const telegramHasData = hasProfileData(telegramProfile);
 
     // A blank browser session should sign into the existing Telegram account.

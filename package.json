@@ -15,6 +15,7 @@
     "check:signin": "node --env-file=.env scripts/check-signin.mjs",
     "check:link": "node --env-file=.env scripts/check-link.mjs",
     "check:miniapp": "node --env-file=.env scripts/check-miniapp.mjs",
+    "check:conflict": "node --env-file=.env scripts/check-conflict.mjs",
     "db:migrate": "prisma migrate deploy",
     "db:generate": "prisma generate",
     "postinstall": "prisma generate"
