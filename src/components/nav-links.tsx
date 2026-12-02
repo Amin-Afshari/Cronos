@@ -1,12 +1,19 @@
 "use client";
 
 import { cn } from "cn";
-import { SettingsIcon } from "lucide-react";
+import { HouseIcon, SettingsIcon } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
 interface NavLinksProps {
-  labels: { today: string; week: string; month: string; year: string; settings: string };
+  labels: {
+    home: string;
+    today: string;
+    week: string;
+    month: string;
+    year: string;
+    settings: string;
+  };
 }
 
 /** Desktop navigation with an active marker reminiscent of a clock dial. */
@@ -39,6 +46,19 @@ export function NavLinks({ labels }: NavLinksProps) {
           </Link>
         );
       })}
+      <Link
+        href="/"
+        aria-label={labels.home}
+        prefetch={false}
+        className={cn(
+          "flex size-8 items-center justify-center rounded-lg transition-colors",
+          pathname === "/"
+            ? "nav-link-active text-primary"
+            : "text-muted-foreground hover:bg-muted hover:text-foreground",
+        )}
+      >
+        <HouseIcon className="size-4" />
+      </Link>
       <Link
         href="/settings"
         aria-label={labels.settings}

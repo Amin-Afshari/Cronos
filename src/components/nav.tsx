@@ -29,6 +29,7 @@ export async function SiteNav() {
         <div className="flex items-center gap-1">
           <NavLinks
             labels={{
+              home: t("home"),
               today: t("today"),
               week: t("week"),
               month: t("month"),

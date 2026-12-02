@@ -8,6 +8,7 @@ import { ClockSpinner } from "@/components/clock-spinner";
 import { LanguageToggle } from "@/components/language-toggle";
 import { DeviceList } from "@/components/settings/device-list";
 import { ProfileForm } from "@/components/settings/profile-form";
+import { Button } from "@/components/ui/button";
 import {
   Card,
   CardContent,
@@ -110,20 +111,21 @@ async function SettingsContent({
               aria-hidden
             />
           </div>
-          <div className="border-border/60 flex items-start justify-between gap-4 border-t pt-4">
+          <div className="border-border/60 flex flex-col items-start gap-3 border-t pt-4 sm:flex-row sm:items-center sm:justify-between">
             <div>
               <p className="text-sm">{t("signInElsewhere")}</p>
               <p className="text-muted-foreground text-[11px]">
                 {t("signInElsewhereHint")}
               </p>
             </div>
-            <Link
-              href="/signin"
-              prefetch={false}
-              className="text-primary text-sm hover:underline"
+            <Button
+              variant="outline"
+              size="sm"
+              className="w-full shrink-0 whitespace-nowrap sm:w-auto"
+              render={<Link href="/signin" prefetch={false} />}
             >
               {t("signInElsewhereLink")}
-            </Link>
+            </Button>
           </div>
           <DeviceList devices={deviceRows} review={devices === "review"} />
         </CardContent>

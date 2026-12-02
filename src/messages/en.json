@@ -6,7 +6,8 @@
     "month": "Month",
     "year": "Year",
     "settings": "Settings",
-    "language": "Language"
+    "language": "Language",
+    "home": "Home"
   },
   "onboarding": {
     "callYou": "What should Cronos call you?",
@@ -215,7 +216,6 @@
     "thisDevice": "this device",
     "signOut": "Sign out",
     "signOutOthers": "Sign out other devices",
-    "signOutThisDevice": "Sign out this device",
     "signInElsewhere": "Sign in on another device",
     "signInElsewhereHint": "Get a one-time code and use your account on a new phone or browser.",
     "signInElsewhereLink": "Sign in",

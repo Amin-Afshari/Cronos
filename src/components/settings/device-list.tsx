@@ -38,7 +38,7 @@ export function DeviceList({
 
   return (
     <div className="border-border/60 space-y-3 border-t pt-4">
-      <div className="flex items-center justify-between gap-4">
+      <div className="flex flex-col items-start gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <p className="text-sm">{t("devices")}</p>
           <p className="text-muted-foreground text-[11px]">{t("devicesHint")}</p>
@@ -48,6 +48,7 @@ export function DeviceList({
             type="button"
             variant="outline"
             size="sm"
+            className="w-full shrink-0 whitespace-nowrap sm:w-auto"
             disabled={pending}
             onClick={() => startTransition(() => void signOutOtherSessions())}
           >
@@ -69,25 +70,24 @@ export function DeviceList({
             key={device.id}
             className="border-border/60 flex items-center justify-between gap-3 border px-3 py-2"
           >
-            <div className="min-w-0">
-              <p className="truncate text-sm">
-                {device.label}
-                {device.isCurrent && (
-                  <span className="text-primary ms-2 text-[11px]">{t("thisDevice")}</span>
-                )}
-              </p>
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-sm">{device.label}</p>
               <p className="text-muted-foreground text-[11px]">
                 {formatter.format(new Date(device.lastUsedAt))}
+                {device.isCurrent && (
+                  <span className="text-primary ms-2">· {t("thisDevice")}</span>
+                )}
               </p>
             </div>
             <Button
               type="button"
               variant="ghost"
               size="sm"
+              className="shrink-0 whitespace-nowrap"
               disabled={pending}
               onClick={() => startTransition(() => void signOutSession(device.id))}
             >
-              {device.isCurrent ? t("signOutThisDevice") : t("signOut")}
+              {t("signOut")}
             </Button>
           </li>
         ))}

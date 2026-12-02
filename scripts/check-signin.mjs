@@ -79,9 +79,10 @@ check(
   settings.body.includes("Sign out other devices"),
 );
 check(
-  "/settings can sign out this device",
-  settings.body.includes("Sign out this device"),
+  "session list marks the current device",
+  settings.body.includes("this device") || settings.body.includes("همین دستگاه"),
 );
+check("session list has sign-out buttons", settings.body.includes("Sign out"));
 
 console.log("\n[5] the device review prompt only shows when asked for");
 const REVIEW_MARKER = "border-amber-500/40";

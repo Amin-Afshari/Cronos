@@ -6,7 +6,8 @@
     "month": "ماه",
     "year": "سال",
     "settings": "تنظیمات",
-    "language": "زبان"
+    "language": "زبان",
+    "home": "خانه"
   },
   "onboarding": {
     "callYou": "کرونوس چی صدات کنه؟",
@@ -215,7 +216,6 @@
     "thisDevice": "همین دستگاه",
     "signOut": "خروج",
     "signOutOthers": "خروج از بقیه دستگاه‌ها",
-    "signOutThisDevice": "خروج از این دستگاه",
     "signInElsewhere": "ورود از دستگاه دیگه",
     "signInElsewhereHint": "یه کد یکبارمصرف بگیر و با حسابت تو یه گوشی یا مرورگر دیگه وارد شو.",
     "signInElsewhereLink": "ورود",

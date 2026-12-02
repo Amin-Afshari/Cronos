@@ -8,6 +8,7 @@ import {
   HouseIcon,
   type LucideIcon,
   SettingsIcon,
+  SunIcon,
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -27,7 +28,10 @@ export function MobileTabBar() {
   const pathname = usePathname();
 
   const items: NavItem[] = [
-    { href: "/day/current", label: t("today"), icon: HouseIcon, exact: true },
+    // Ordered for a right-to-left row: Today sits on the right and Settings
+    // on the left in both languages. `dir="rtl"` below forces that order.
+    { href: "/day/current", label: t("today"), icon: SunIcon, exact: true },
+    { href: "/", label: t("home"), icon: HouseIcon, exact: true },
     {
       href: "/week/current",
       label: t("week"),
@@ -55,7 +59,7 @@ export function MobileTabBar() {
       className="border-border/60 bg-background/90 fixed inset-x-0 bottom-0 z-40 border-t backdrop-blur-md md:hidden"
       style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
     >
-      <div className="mx-auto flex max-w-md items-stretch justify-around">
+      <div dir="rtl" className="mx-auto flex max-w-md items-stretch justify-around">
         {items.map((item) => {
           const active =
             item.href === "/day/current"
