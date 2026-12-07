@@ -1,7 +1,7 @@
 "use client";
 
 import { cn } from "cn";
-import { PencilIcon, PlusIcon, Trash2Icon } from "lucide-react";
+import { PlusIcon, Trash2Icon } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
@@ -11,6 +11,7 @@ import {
   renameDiscipline,
 } from "@/actions/disciplines";
 import { ClockSpinner } from "@/components/clock-spinner";
+import { InlineEditRow } from "@/components/inline-edit-row";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -65,7 +66,6 @@ export function OriginBadge({ scope }: { scope: string }) {
 
 /** A discipline name with inline rename + delete actions, reused by period lists and the week grid. */
 export function DisciplineTitleWithActions({ id, title }: { id: string; title: string }) {
-  const tCommon = useTranslations("common");
   const tSettings = useTranslations("settings");
   const tError = useTranslations("errors");
   const [editing, setEditing] = useState(false);
@@ -82,74 +82,58 @@ export function DisciplineTitleWithActions({ id, title }: { id: string; title: s
     });
   }
 
-  if (editing) {
-    return (
-      <input
-        value={draft}
-        onChange={(event) => setDraft(event.target.value)}
-        onBlur={save}
-        onKeyDown={(event) => {
-          if (event.key === "Enter") save();
-          if (event.key === "Escape") setEditing(false);
-        }}
-        maxLength={80}
-        aria-label={tCommon("edit")}
-        className="border-input bg-background min-w-0 flex-1 border px-2 py-0.5 text-sm outline-none"
+  const deleteNode = (
+    <AlertDialog>
+      <AlertDialogTrigger
+        render={
+          <button
+            type="button"
+            aria-label={tSettings("delete")}
+            title={tSettings("delete")}
+            className="text-muted-foreground/50 hover:text-destructive! flex size-8 shrink-0 items-center justify-center rounded-md transition-colors"
+          >
+            <Trash2Icon className="size-4" />
+          </button>
+        }
       />
-    );
-  }
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>
+            {tSettings("deleteConfirmTitle", { title })}
+          </AlertDialogTitle>
+          <AlertDialogDescription>
+            {tSettings("deleteConfirmDesc")}
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel>{tSettings("keepIt")}</AlertDialogCancel>
+          <AlertDialogAction onClick={() => startTransition(() => deleteDiscipline(id))}>
+            {tSettings("delete")}
+          </AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
+  );
 
   return (
-    <span className="flex min-w-0 flex-1 items-center gap-1">
-      <span className="min-w-0 flex-1 truncate text-sm font-medium">{title}</span>
-      <button
-        type="button"
-        onClick={() => {
-          setDraft(title);
-          setEditing(true);
-        }}
-        aria-label={tCommon("edit")}
-        title={tCommon("edit")}
-        className="text-muted-foreground/50 hover:text-primary flex size-6 shrink-0 items-center justify-center rounded-md transition-colors"
-      >
-        {pending ? (
-          <ClockSpinner size={12} color="var(--muted-foreground)" />
-        ) : (
-          <PencilIcon className="size-3.5" />
-        )}
-      </button>
-      <AlertDialog>
-        <AlertDialogTrigger
-          render={
-            <button
-              type="button"
-              aria-label={tSettings("delete")}
-              className="text-muted-foreground/50 hover:text-destructive! flex size-6 shrink-0 items-center justify-center rounded-md transition-colors"
-            >
-              <Trash2Icon className="size-3.5" />
-            </button>
-          }
-        />
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>
-              {tSettings("deleteConfirmTitle", { title })}
-            </AlertDialogTitle>
-            <AlertDialogDescription>
-              {tSettings("deleteConfirmDesc")}
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>{tSettings("keepIt")}</AlertDialogCancel>
-            <AlertDialogAction
-              onClick={() => startTransition(() => deleteDiscipline(id))}
-            >
-              {tSettings("delete")}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
-    </span>
+    <InlineEditRow
+      title={title}
+      draft={draft}
+      editing={editing}
+      pending={pending}
+      maxLength={80}
+      onDraftChange={setDraft}
+      onSave={save}
+      onCancel={() => setEditing(false)}
+      onEdit={() => {
+        setDraft(title);
+        setEditing(true);
+      }}
+      onDelete={() => {}}
+      deleteLabel={tSettings("delete")}
+      deleteNode={deleteNode}
+      className="[&>span:first-child]:font-medium"
+    />
   );
 }
 

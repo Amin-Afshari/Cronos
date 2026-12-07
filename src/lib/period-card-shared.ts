@@ -20,6 +20,9 @@ export interface SummaryDiscipline {
   /** Only set for the day card, where each habit is toggled in place. */
   date?: string;
   dayDone?: boolean;
+  /** Weekly progress of a day-card discipline, used to celebrate completion. */
+  weekDone?: number;
+  weekTarget?: number;
 }
 
 export interface CardTodo {

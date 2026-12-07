@@ -5,11 +5,10 @@ import { redirect } from "next/navigation";
 import { getLocale, getTranslations } from "next-intl/server";
 import { Suspense } from "react";
 import { ChronoNumber } from "@/components/chrono-number";
-import { DisciplineToggle } from "@/components/discipline-toggle";
+import { DayDisciplineList } from "@/components/day-discipline-list";
 import { PeriodHeader, PeriodNavLink, SectionCard } from "@/components/period-header";
 import { PeriodSkeleton } from "@/components/period-skeleton";
 import { TodoPanel } from "@/components/todo-panel";
-import { Empty, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
 import { dirFor } from "@/i18n/config";
 import { dayLong, num, yearTitle } from "@/i18n/format";
 import { getDisciplinesForDay, getLogsInRange, getTodos } from "@/lib/data";
@@ -20,7 +19,13 @@ import {
   todayISO,
   weekStartOfISO,
 } from "@/lib/dates";
-import { addLogToMap, compareDisciplines, isDueOn } from "@/lib/disciplines";
+import {
+  addLogToMap,
+  compareDisciplines,
+  shouldShowOnDay,
+  weekCompletions,
+  weekTarget,
+} from "@/lib/disciplines";
 import { getLifeStats } from "@/lib/life";
 import { getCurrentProfile } from "@/lib/session";
 
@@ -64,8 +69,12 @@ async function DayContent({ params }: DayPageProps) {
 
   const doneMap = new Map<string, Set<string>>();
   for (const log of logs) addLogToMap(doneMap, log.disciplineId, log.date);
+  const noLogs = new Set<string>();
+  const logsFor = (id: string) => doneMap.get(id) ?? noLogs;
 
-  const due = [...disciplines].sort(compareDisciplines).filter((d) => isDueOn(d, date));
+  const due = [...disciplines]
+    .sort(compareDisciplines)
+    .filter((d) => shouldShowOnDay(d, date, logsFor(d.id), locale));
   const stats = getLifeStats(profile.birthDate, profile.lifespanYears, today, locale);
   const isToday = date === today;
   const dayInfo = dayOfYear(date, locale);
@@ -114,39 +123,21 @@ async function DayContent({ params }: DayPageProps) {
       </header>
 
       <SectionCard title={t("disciplines")} description={t("disciplinesHint")}>
-        {due.length === 0 ? (
-          <Empty>
-            <EmptyHeader>
-              <EmptyTitle>{tDisc("emptyDay")}</EmptyTitle>
-            </EmptyHeader>
-          </Empty>
-        ) : (
-          <ul className="flex flex-col gap-1">
-            {due.map((d) => {
-              const done = doneMap.get(d.id)?.has(date) ?? false;
-              return (
-                <li
-                  key={d.id}
-                  className="hover:bg-muted/50 flex items-center gap-3 rounded-lg px-2 py-1.5 transition-colors"
-                >
-                  <DisciplineToggle
-                    disciplineId={d.id}
-                    date={date}
-                    done={done}
-                    color={d.color}
-                    label={d.title}
-                  />
-                  <span className="flex-1 truncate text-sm">{d.title}</span>
-                  {d.description && (
-                    <span className="text-muted-foreground hidden truncate text-[11px] sm:block">
-                      {d.description}
-                    </span>
-                  )}
-                </li>
-              );
-            })}
-          </ul>
-        )}
+        <DayDisciplineList
+          rows={due.map((d) => ({
+            id: d.id,
+            date,
+            title: d.title,
+            color: d.color,
+            done: logsFor(d.id).has(date),
+            description: d.description,
+            weekDone: weekCompletions(logsFor(d.id), date, locale),
+            weekTarget: weekTarget(d),
+          }))}
+          emptyLabel={tDisc("emptyDay")}
+          showDescription
+          showWeekProgress
+        />
       </SectionCard>
 
       <SectionCard title={t("tasks")} description={t("tasksHint")}>

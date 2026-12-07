@@ -40,7 +40,12 @@ import {
   weekStartOfISO,
   weeksInYear,
 } from "@/lib/dates";
-import { addLogToMap, compareDisciplines, isDueOn, weekTarget } from "@/lib/disciplines";
+import {
+  addLogToMap,
+  compareDisciplines,
+  shouldShowOnDay,
+  weekTarget,
+} from "@/lib/disciplines";
 import { cellForDate, getLifeStats } from "@/lib/life";
 import { getCurrentProfile } from "@/lib/session";
 
@@ -125,6 +130,7 @@ async function WeekContent({ params }: PageProps) {
   const weekTaskRows = weekTodos.map((todo) => ({
     id: todo.id,
     title: todo.title,
+    done: todo.done,
     days: days.filter((d) => taskDone.get(todo.id)?.has(d)),
   }));
 
@@ -226,7 +232,7 @@ async function WeekContent({ params }: PageProps) {
                     </div>
                     <div className="grid grid-cols-7 gap-1">
                       {days.map((day) => {
-                        const due = isDueOn(d, day);
+                        const visible = shouldShowOnDay(d, day, set, locale);
                         const future = day > today;
                         return (
                           <div
@@ -244,13 +250,15 @@ async function WeekContent({ params }: PageProps) {
                             >
                               {dayNumber(day, locale)}
                             </span>
-                            {due && !future ? (
+                            {visible && !future ? (
                               <DisciplineToggle
                                 disciplineId={d.id}
                                 date={day}
                                 done={set.has(day)}
                                 color={d.color}
                                 label={d.title}
+                                weekDone={set.size}
+                                weekTarget={target}
                               />
                             ) : (
                               <span
@@ -318,7 +326,7 @@ async function WeekContent({ params }: PageProps) {
                           </span>
                         </td>
                         {days.map((day) => {
-                          const due = isDueOn(d, day);
+                          const visible = shouldShowOnDay(d, day, set, locale);
                           const future = day > today;
                           return (
                             <td
@@ -327,7 +335,7 @@ async function WeekContent({ params }: PageProps) {
                                 day === today ? "bg-primary/10" : ""
                               }`}
                             >
-                              {due ? (
+                              {visible ? (
                                 future ? (
                                   <span
                                     title={t("notYet")}
@@ -341,6 +349,8 @@ async function WeekContent({ params }: PageProps) {
                                     done={set.has(day)}
                                     color={d.color}
                                     label={d.title}
+                                    weekDone={set.size}
+                                    weekTarget={target}
                                     className="mx-auto"
                                   />
                                 )

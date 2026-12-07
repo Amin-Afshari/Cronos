@@ -1,19 +1,28 @@
 "use client";
 
 import { cn } from "cn";
-import { CheckIcon, PencilIcon, PlusIcon, Trash2Icon } from "lucide-react";
+import { CheckIcon, PlusIcon, Trash2Icon } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useRef, useState, useTransition } from "react";
 import { toast } from "sonner";
-import { createTodo, deleteTodo, toggleTodoDay, updateTodo } from "@/actions/todos";
+import {
+  createTodo,
+  deleteTodo,
+  toggleTodo,
+  toggleTodoDay,
+  updateTodo,
+} from "@/actions/todos";
 import { ClockSpinner } from "@/components/clock-spinner";
+import { InlineEditRow } from "@/components/inline-edit-row";
 import { Empty, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
 import { dayNumber, num } from "@/i18n/format";
 
 export interface WeekTaskRow {
   id: string;
   title: string;
-  /** ISO days of this week where the task is already marked. */
+  /** Whole-task completion, shared with the main page and the period cards. */
+  done: boolean;
+  /** ISO days of this week where the task is already marked (progress tracking). */
   days: string[];
 }
 
@@ -70,6 +79,7 @@ export function WeekTaskList({
   }
 
   const [drafts, setDrafts] = useState<Draft[]>([]);
+  const [localDone, setLocalDone] = useState<Record<string, boolean>>({});
   const [marks, setMarks] = useState<Record<string, boolean>>({});
   const [removed, setRemoved] = useState<string[]>([]);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -81,7 +91,12 @@ export function WeekTaskList({
   const rows: WeekTaskRow[] = [
     ...drafts
       .filter((draft) => !confirmed.has(draft.title))
-      .map((draft) => ({ id: draft.key, title: draft.title, days: draft.days })),
+      .map((draft) => ({
+        id: draft.key,
+        title: draft.title,
+        done: false,
+        days: draft.days,
+      })),
     ...tasks.filter((task) => !removed.includes(task.id)),
   ];
 
@@ -113,6 +128,23 @@ export function WeekTaskList({
       } finally {
         addingRef.current = false;
         setAdding(false);
+      }
+    });
+  }
+
+  /** Complete/uncomplete the whole task — the same flag the main page toggles. */
+  function toggleDone(todoId: string, next: boolean) {
+    const key = `${todoId}:done`;
+    if (busyRef.current.has(key)) return;
+    busyRef.current.add(key);
+    setLocalDone((prev) => ({ ...prev, [todoId]: next }));
+    setBusy(key, true);
+    startTransition(async () => {
+      try {
+        await toggleTodo(todoId, next);
+      } finally {
+        busyRef.current.delete(key);
+        setBusy(key, false);
       }
     });
   }
@@ -188,6 +220,8 @@ export function WeekTaskList({
         <ul className="flex flex-col gap-1.5">
           {rows.map((row) => {
             const isDraft = row.id.startsWith("draft-");
+            const done = localDone[row.id] ?? row.done;
+            const doneBusy = Boolean(busyKeys[`${row.id}:done`]);
             const doneCount = days.filter((day) => isMarked(row, day)).length;
             return (
               <li
@@ -196,59 +230,74 @@ export function WeekTaskList({
                 className="border-border/60 hover:border-primary/25 hover:bg-primary/5 flex flex-col gap-2 rounded-xl border px-3 py-2.5 transition-colors sm:flex-row sm:items-center sm:gap-4"
               >
                 <span className="flex min-w-0 flex-1 items-center gap-2">
-                  {editingId === row.id ? (
-                    <input
-                      value={draftTitle}
-                      onChange={(event) => setDraftTitle(event.target.value)}
-                      onBlur={() => saveEdit(row.id, row.title)}
-                      onKeyDown={(event) => {
-                        if (event.key === "Enter") saveEdit(row.id, row.title);
-                        if (event.key === "Escape") setEditingId(null);
-                      }}
-                      maxLength={120}
-                      aria-label={tCommon("edit")}
-                      className="border-input bg-background min-w-0 flex-1 border px-2 py-0.5 text-sm outline-none"
-                    />
-                  ) : (
-                    <span className="min-w-0 flex-1 truncate text-sm">{row.title}</span>
+                  {!isDraft && (
+                    <button
+                      type="button"
+                      onClick={() => toggleDone(row.id, !done)}
+                      disabled={doneBusy}
+                      data-check-pending={doneBusy || undefined}
+                      aria-label={done ? t("markUndone") : t("markDone")}
+                      className={cn(
+                        "flex size-5 shrink-0 items-center justify-center rounded-none border transition-all disabled:opacity-50",
+                        done
+                          ? "border-primary bg-primary text-primary-foreground"
+                          : "border-input bg-input/30 hover:border-primary/60",
+                      )}
+                    >
+                      {doneBusy ? (
+                        <ClockSpinner size={11} />
+                      ) : (
+                        done && <CheckIcon className="size-3" />
+                      )}
+                    </button>
                   )}
+                  <InlineEditRow
+                    title={row.title}
+                    draft={draftTitle}
+                    editing={editingId === row.id}
+                    pending={Boolean(busyKeys[row.id])}
+                    onDraftChange={setDraftTitle}
+                    onSave={() => saveEdit(row.id, row.title)}
+                    onCancel={() => setEditingId(null)}
+                    onEdit={() => {
+                      setEditingId(row.id);
+                      setDraftTitle(row.title);
+                    }}
+                    onDelete={() => remove(row.id)}
+                    deleteLabel={t("deleteTodo")}
+                    showEdit={!isDraft}
+                    titleNode={
+                      <span
+                        className={cn(
+                          "min-w-0 flex-1 truncate text-sm",
+                          done && "text-muted-foreground line-through",
+                        )}
+                      >
+                        {row.title}
+                      </span>
+                    }
+                    deleteNode={
+                      <button
+                        type="button"
+                        onClick={() => remove(row.id)}
+                        disabled={busyKeys[row.id]}
+                        aria-label={t("deleteTodo")}
+                        className="text-muted-foreground/50 hover:text-destructive! flex size-8 shrink-0 items-center justify-center rounded-md transition-colors disabled:opacity-50"
+                      >
+                        {busyKeys[row.id] ? (
+                          <ClockSpinner size={14} />
+                        ) : (
+                          <Trash2Icon className="size-4" />
+                        )}
+                      </button>
+                    }
+                  />
                   <span
                     data-check-tracker
                     className="text-muted-foreground font-mono text-[10px] tabular-nums"
                   >
                     {num(doneCount, locale)}/{num(days.length, locale)}
                   </span>
-                  {!isDraft && editingId !== row.id && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setEditingId(row.id);
-                        setDraftTitle(row.title);
-                      }}
-                      disabled={busyKeys[row.id]}
-                      aria-label={tCommon("edit")}
-                      className="text-muted-foreground/50 hover:text-primary flex size-7 shrink-0 items-center justify-center rounded-md transition-colors disabled:opacity-50"
-                    >
-                      {busyKeys[row.id] ? (
-                        <ClockSpinner size={12} color="var(--muted-foreground)" />
-                      ) : (
-                        <PencilIcon className="size-3.5" />
-                      )}
-                    </button>
-                  )}
-                  <button
-                    type="button"
-                    onClick={() => remove(row.id)}
-                    disabled={busyKeys[row.id]}
-                    aria-label={t("deleteTodo")}
-                    className="text-muted-foreground/50 hover:text-destructive! flex size-7 shrink-0 items-center justify-center rounded-md transition-colors disabled:opacity-50"
-                  >
-                    {busyKeys[row.id] ? (
-                      <ClockSpinner size={14} />
-                    ) : (
-                      <Trash2Icon className="size-3.5" />
-                    )}
-                  </button>
                 </span>
                 <span className="grid grid-cols-7 gap-1.5 sm:w-56">
                   {days.map((day) => {

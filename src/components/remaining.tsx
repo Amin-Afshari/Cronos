@@ -10,7 +10,6 @@ import { ProgressRing } from "./progress-ring";
 interface HeroProps {
   stats: LifeStats;
   name: string;
-  birthDate: string;
   locale: string;
 }
 
@@ -111,7 +110,44 @@ function Tile({
   );
 }
 
-export async function RemainingHero({ stats, name, birthDate, locale }: HeroProps) {
+/** The clock and age rail that opens the dashboard. */
+export async function TimeAgeStrip({
+  birthDate,
+  locale,
+}: {
+  birthDate: string;
+  locale: string;
+}) {
+  const t = await getTranslations("dashboard");
+  const age =
+    locale === "fa"
+      ? diffJalaliYMD(birthDate, todayISO())
+      : diffYMD(birthDate, todayISO());
+
+  return (
+    <section
+      dir={dirFor(locale)}
+      className="animate-rise relative isolate flex flex-wrap items-center justify-between gap-3"
+    >
+      <LiveClock label={t("liveNow")} />
+      <div className="border-border/60 bg-card/60 flex items-center gap-2 rounded-none border px-2.5 py-1 backdrop-blur-sm">
+        <span className="text-muted-foreground text-[9px] tracking-[0.18em] uppercase">
+          {t("ageLabel")}
+        </span>
+        <span className="text-primary font-mono text-[11px] tabular-nums">
+          {t("ageDetailed", {
+            years: num(age.years, locale),
+            months: num(age.months, locale),
+            days: num(age.days, locale),
+          })}
+        </span>
+      </div>
+    </section>
+  );
+}
+
+/** The "time left" headline and lived-share overview, shown at the bottom. */
+export async function RemainingHero({ stats, name, locale }: HeroProps) {
   const t = await getTranslations("dashboard");
   const { years, months, days } = stats.remaining;
 
@@ -129,34 +165,17 @@ export async function RemainingHero({ stats, name, birthDate, locale }: HeroProp
     locale === "fa" ? "، " : ", ",
   );
 
-  const age =
-    locale === "fa"
-      ? diffJalaliYMD(birthDate, todayISO())
-      : diffYMD(birthDate, todayISO());
-
   return (
     <section
       dir={dirFor(locale)}
       className="animate-rise relative isolate flex flex-col gap-5 overflow-visible"
     >
       <div className="hero-clock-watermark" aria-hidden />
-      <div className="flex flex-wrap items-end justify-between gap-2">
-        <div>
-          <p className="text-muted-foreground text-sm">{t("heroYouHave", { name })}</p>
-          <h2 className="font-heading text-foreground text-3xl leading-tight font-medium sm:text-4xl">
-            {duration} <span className="text-muted-foreground">{t("heroRemaining")}</span>
-          </h2>
-        </div>
-        <div className="flex flex-col items-start gap-1.5 sm:items-end">
-          <LiveClock label={t("liveNow")} />
-          <p className="text-muted-foreground text-xs">
-            {t("ageDetailed", {
-              years: num(age.years, locale),
-              months: num(age.months, locale),
-              days: num(age.days, locale),
-            })}
-          </p>
-        </div>
+      <div>
+        <p className="text-muted-foreground text-sm">{t("heroYouHave", { name })}</p>
+        <h2 className="font-heading text-foreground text-3xl leading-tight font-medium sm:text-4xl">
+          {duration} <span className="text-muted-foreground">{t("heroRemaining")}</span>
+        </h2>
       </div>
       <LifeTicker stats={stats} locale={locale} />
     </section>

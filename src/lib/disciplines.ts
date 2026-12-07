@@ -84,7 +84,7 @@ export function weekTarget(d: DisciplineData): number {
   }
 }
 
-/** Days of a Mon–Sun week on which the discipline is due. */
+/** Days of the locale's week on which the discipline is due. */
 export function dueDaysInWeek(d: DisciplineData, weekStart: string): string[] {
   const days: string[] = [];
   for (let i = 0; i < 7; i++) {
@@ -92,6 +92,38 @@ export function dueDaysInWeek(d: DisciplineData, weekStart: string): string[] {
     if (isDueOn(d, iso)) days.push(iso);
   }
   return days;
+}
+
+/** Completions of a discipline in the week that contains `iso`. */
+export function weekCompletions(
+  doneSet: Set<string>,
+  iso: string,
+  locale = "en",
+): number {
+  const weekStart = weekStartOfISO(iso, locale);
+  let count = 0;
+  for (let i = 0; i < 7; i++) {
+    if (doneSet.has(addDaysISO(weekStart, i))) count++;
+  }
+  return count;
+}
+
+/**
+ * Whether a discipline's check box belongs on this day.
+ *
+ * A "times per week" discipline disappears from the other days of its week as
+ * soon as its target is met — the week is already won. Unchecking any of its
+ * days brings the box back on every day of that week again.
+ */
+export function shouldShowOnDay(
+  d: DisciplineData,
+  iso: string,
+  doneSet: Set<string>,
+  locale = "en",
+): boolean {
+  if (!isDueOn(d, iso)) return false;
+  if (d.frequency !== "PER_WEEK" || doneSet.has(iso)) return true;
+  return weekCompletions(doneSet, iso, locale) < weekTarget(d);
 }
 
 /**

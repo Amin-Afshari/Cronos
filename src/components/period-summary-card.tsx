@@ -4,9 +4,9 @@ import { ArrowRightIcon } from "lucide-react";
 import { motion, useReducedMotion } from "motion/react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
-import { useEffect, useRef, useState } from "react";
+import { type CSSProperties, useEffect, useRef, useState } from "react";
 import { loadPeriodCard } from "@/actions/period-card";
-import { DisciplineToggle } from "@/components/discipline-toggle";
+import { DayDisciplineList } from "@/components/day-discipline-list";
 import { PeriodNameForm } from "@/components/period-name-form";
 import { ProgressRing } from "@/components/progress-ring";
 import { TodoPanel } from "@/components/todo-panel";
@@ -24,6 +24,14 @@ import {
   type PeriodCardKind,
   shiftCardStart,
 } from "@/lib/period-card-shared";
+
+/** A distinct top-of-card accent so the four periods read as separate sections. */
+const ACCENTS: Record<PeriodCardKind, string> = {
+  DAY: "oklch(0.78 0.13 235)",
+  WEEK: "oklch(0.72 0.13 305)",
+  MONTH: "oklch(0.78 0.13 165)",
+  YEAR: "oklch(0.8 0.12 75)",
+};
 
 const LABELS = {
   DAY: {
@@ -159,10 +167,15 @@ export function PeriodSummaryCard({
 
   return (
     <Card
-      data-check-row
       className="animate-rise h-full"
-      style={{ animationDelay: `${delay}ms` }}
+      style={
+        {
+          animationDelay: `${delay}ms`,
+          "--period-accent": ACCENTS[kind],
+        } as CSSProperties
+      }
     >
+      <span className="period-card-accent" aria-hidden="true" />
       <motion.div
         aria-busy={busy}
         className="flex flex-1 flex-col gap-(--card-spacing)"
@@ -261,6 +274,20 @@ export function PeriodSummaryCard({
                   <EmptyTitle>{tDisc(labels.disciplineEmpty)}</EmptyTitle>
                 </EmptyHeader>
               </Empty>
+            ) : kind === "DAY" ? (
+              <DayDisciplineList
+                rows={data.disciplines.map((d) => ({
+                  id: d.id,
+                  date: d.date ?? data.startDate,
+                  title: d.title,
+                  color: d.color,
+                  done: d.dayDone ?? false,
+                  weekDone: d.weekDone,
+                  weekTarget: d.weekTarget,
+                }))}
+                emptyLabel={tDisc(labels.disciplineEmpty)}
+                showWeekProgress
+              />
             ) : (
               <ul className="flex flex-col gap-1">
                 {data.disciplines.map((d) => (
@@ -269,41 +296,25 @@ export function PeriodSummaryCard({
                     data-check-row
                     className="hover:bg-muted/50 flex items-center gap-3 rounded-lg px-2 py-1.5 transition-colors"
                   >
-                    {d.date ? (
-                      <DisciplineToggle
-                        disciplineId={d.id}
-                        date={d.date}
-                        done={d.dayDone ?? false}
-                        color={d.color}
-                        label={d.title}
-                      />
-                    ) : (
-                      <>
-                        <span
-                          className="size-2.5 shrink-0 rounded-none"
-                          style={{ backgroundColor: d.color }}
-                        />
-                        <ProgressRing
-                          value={
-                            d.target > 0 ? Math.min(100, (d.done / d.target) * 100) : 0
-                          }
-                          size={24}
-                          stroke={4}
-                          color={d.color}
-                          label={`${d.title}: ${d.done}/${d.target}`}
-                          pendingSpinner
-                        />
-                      </>
-                    )}
+                    <span
+                      className="size-2.5 shrink-0 rounded-none"
+                      style={{ backgroundColor: d.color }}
+                    />
+                    <ProgressRing
+                      value={d.target > 0 ? Math.min(100, (d.done / d.target) * 100) : 0}
+                      size={24}
+                      stroke={4}
+                      color={d.color}
+                      label={`${d.title}: ${d.done}/${d.target}`}
+                      pendingSpinner
+                    />
                     <span className="min-w-0 flex-1 truncate text-sm">{d.title}</span>
-                    {!d.date && (
-                      <span
-                        data-check-tracker
-                        className="text-muted-foreground shrink-0 font-mono text-[11px] tabular-nums"
-                      >
-                        {d.done}/{d.target}
-                      </span>
-                    )}
+                    <span
+                      data-check-tracker
+                      className="text-muted-foreground shrink-0 font-mono text-[11px] tabular-nums"
+                    >
+                      {d.done}/{d.target}
+                    </span>
                   </li>
                 ))}
               </ul>

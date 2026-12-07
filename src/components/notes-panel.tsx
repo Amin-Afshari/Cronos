@@ -22,6 +22,12 @@ interface NotesPanelProps {
   notes: NoteData[];
 }
 
+const COPY_KEYS = {
+  WEEK: { placeholder: "placeholderWeek", empty: "emptyWeek" },
+  MONTH: { placeholder: "placeholderMonth", empty: "emptyMonth" },
+  YEAR: { placeholder: "placeholderYear", empty: "emptyYear" },
+} as const;
+
 export function NotesPanel({ kind, startDate, notes }: NotesPanelProps) {
   const t = useTranslations("notesPanel");
   const tError = useTranslations("errors");
@@ -85,7 +91,7 @@ export function NotesPanel({ kind, startDate, notes }: NotesPanelProps) {
         <Textarea
           value={content}
           onChange={(e) => setContent(e.target.value)}
-          placeholder={t("placeholder")}
+          placeholder={t(COPY_KEYS[kind].placeholder)}
           rows={3}
           maxLength={4000}
           className="bg-input/20 resize-none"
@@ -113,7 +119,7 @@ export function NotesPanel({ kind, startDate, notes }: NotesPanelProps) {
           <li>
             <Empty className="py-4">
               <EmptyHeader>
-                <EmptyTitle>{t("empty")}</EmptyTitle>
+                <EmptyTitle>{t(COPY_KEYS[kind].empty)}</EmptyTitle>
               </EmptyHeader>
             </Empty>
           </li>

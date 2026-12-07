@@ -20,7 +20,7 @@ import {
   addLogToMap,
   compareDisciplines,
   type DisciplineData,
-  isDueOn,
+  shouldShowOnDay,
   weekTarget,
 } from "@/lib/disciplines";
 import {
@@ -83,12 +83,18 @@ export async function buildPeriodCard(
 ): Promise<PeriodCardData> {
   switch (kind) {
     case "DAY": {
-      const [disciplines, logs, todos] = await Promise.all([
+      const weekStart = weekStartOfISO(startDate, locale);
+      const [disciplines, weekLogs, todos] = await Promise.all([
         getDisciplinesForDay(profileId, startDate, locale),
-        getLogsInRange(profileId, startDate, startDate),
+        getLogsInRange(profileId, weekStart, addDaysISO(weekStart, 6)),
         getTodos(profileId, "DAY", startDate),
       ]);
-      const done = new Set(logs.map((log) => log.disciplineId));
+      const done = new Set<string>();
+      const weekDone = new Map<string, number>();
+      for (const log of weekLogs) {
+        weekDone.set(log.disciplineId, (weekDone.get(log.disciplineId) ?? 0) + 1);
+        if (log.date === startDate) done.add(log.disciplineId);
+      }
       const label = dayLong(startDate, locale);
       return {
         startDate,
@@ -98,7 +104,7 @@ export async function buildPeriodCard(
         name: null,
         disciplines: [...disciplines]
           .sort(compareDisciplines)
-          .filter((d) => isDueOn(d, startDate))
+          .filter((d) => shouldShowOnDay(d, startDate, done, locale))
           .map((d) => ({
             id: d.id,
             title: d.title,
@@ -107,6 +113,8 @@ export async function buildPeriodCard(
             target: 0,
             date: startDate,
             dayDone: done.has(d.id),
+            weekDone: weekDone.get(d.id) ?? 0,
+            weekTarget: weekTarget(d),
           })),
         tasks: todoRows(todos),
         openTodos: todos.filter((todo) => !todo.done).length,

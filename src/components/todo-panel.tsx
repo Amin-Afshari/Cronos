@@ -1,12 +1,13 @@
 "use client";
 
 import { cn } from "cn";
-import { CheckIcon, PencilIcon, PlusIcon, Trash2Icon } from "lucide-react";
+import { CheckIcon, PlusIcon, Trash2Icon } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useRef, useState, useTransition } from "react";
 import { toast } from "sonner";
 import { createTodo, deleteTodo, toggleTodo, updateTodo } from "@/actions/todos";
 import { ClockSpinner } from "@/components/clock-spinner";
+import { InlineEditRow } from "@/components/inline-edit-row";
 import { Empty, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
 
 export interface TodoItemData {
@@ -201,43 +202,21 @@ export function TodoPanel({
                 )}
               </button>
 
-              {editingId === todo.id ? (
-                <div className="flex flex-1 items-center gap-1.5">
-                  <input
-                    value={editValue}
-                    maxLength={200}
-                    onChange={(e) => setEditValue(e.target.value)}
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter") saveEdit(todo.id);
-                      if (e.key === "Escape" && !rowBusy) setEditingId(null);
-                    }}
-                    className="border-input bg-input/30 h-8 min-w-0 flex-1 rounded-md border px-2 text-sm outline-none"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => saveEdit(todo.id)}
-                    disabled={rowBusy || !editValue.trim()}
-                    aria-label={tCommon("save")}
-                    className="bg-primary text-primary-foreground flex size-8 shrink-0 items-center justify-center rounded-md disabled:opacity-50"
-                  >
-                    {action === "save" ? (
-                      <ClockSpinner size={14} color="var(--primary-foreground)" />
-                    ) : (
-                      <CheckIcon className="size-4" />
-                    )}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setEditingId(null)}
-                    disabled={action === "save"}
-                    aria-label={tCommon("cancel")}
-                    className="text-muted-foreground hover:text-foreground flex size-8 shrink-0 items-center justify-center rounded-md text-xs disabled:opacity-50"
-                  >
-                    ✕
-                  </button>
-                </div>
-              ) : (
-                <>
+              <InlineEditRow
+                title={todo.title}
+                draft={editValue}
+                editing={editingId === todo.id}
+                pending={action === "save"}
+                editBusy={rowBusy && action !== "save"}
+                maxLength={200}
+                onDraftChange={setEditValue}
+                onSave={() => saveEdit(todo.id)}
+                onCancel={() => setEditingId(null)}
+                onEdit={() => beginEdit(todo.id, todo.title)}
+                onDelete={() => remove(todo.id)}
+                deleteLabel={t("deleteTodo")}
+                editLabel={t("edit")}
+                titleNode={
                   <button
                     type="button"
                     onClick={() => toggle(todo.id, !todo.done)}
@@ -251,15 +230,8 @@ export function TodoPanel({
                   >
                     {todo.title}
                   </button>
-                  <button
-                    type="button"
-                    onClick={() => beginEdit(todo.id, todo.title)}
-                    disabled={rowBusy}
-                    aria-label={t("edit")}
-                    className="text-muted-foreground/70 hover:text-primary flex size-8 shrink-0 items-center justify-center rounded-md transition-colors disabled:opacity-40"
-                  >
-                    <PencilIcon className="size-4" />
-                  </button>
+                }
+                deleteNode={
                   <button
                     type="button"
                     onClick={() => remove(todo.id)}
@@ -273,8 +245,8 @@ export function TodoPanel({
                       <Trash2Icon className="size-4" />
                     )}
                   </button>
-                </>
-              )}
+                }
+              />
             </li>
           );
         })}

@@ -90,7 +90,15 @@
     "monthCardHint": "name this month & record its story inside",
     "yearCardHint": "name this year & define what it's for",
     "doAction": "Do: {title}",
-    "undoAction": "Undo: {title}"
+    "undoAction": "Undo: {title}",
+    "ageLabel": "age",
+    "scopeDay": "day",
+    "scopeWeek": "week",
+    "scopeMonth": "month",
+    "scopeYear": "year",
+    "allTasks": "All your tasks",
+    "allTasksHint": "From your day, week, month and year — tick one off right here.",
+    "allTasksEmpty": "No tasks yet. Add them on a day, week, month or year page."
   },
   "dayPage": {
     "prevDay": "Previous day",
@@ -124,11 +132,11 @@
     "dayByDayHint": "Small things to do on specific days this week.",
     "dayTodoPlaceholder": "to do…",
     "focus": "Tasks of the week",
-    "weekTasksHint": "Check a day whenever you move a task forward.",
+    "weekTasksHint": "Tick the box when the task is done. The day squares track your progress.",
     "focusHint": "What must be accomplished before this week closes?",
     "focusPlaceholder": "This week I will…",
     "focusEmpty": "Set the intention for this week.",
-    "experiencesHint": "At the end of the week, record what it was like to live it.",
+    "experiencesHint": "This week's note.",
     "weekCloseLine": "This week began {a} and closes {b}.",
     "noWeekTasksTitle": "No tasks set for this week yet"
   },
@@ -186,7 +194,8 @@
     "emptyDay": "No disciplines for today.",
     "emptyWeek": "No disciplines for this week.",
     "emptyMonth": "No disciplines for this month.",
-    "emptyYear": "No disciplines for this year."
+    "emptyYear": "No disciplines for this year.",
+    "completed": "“{title}” is complete — nicely done."
   },
   "settings": {
     "title": "Settings",
@@ -227,10 +236,14 @@
   },
   "notesPanel": {
     "title": "Experiences",
-    "placeholder": "How was this period? What did you live, learn, feel? Write it down…",
+    "placeholderWeek": "How was this week? What did you live, learn, feel? Write it down…",
+    "placeholderMonth": "How was this month? What did you live, learn, feel? Write it down…",
+    "placeholderYear": "How was this year? What did you live, learn, feel? Write it down…",
     "save": "Save experience",
     "savedToast": "Experience saved.",
-    "empty": "No experiences yet.",
+    "emptyWeek": "No notes for this week yet.",
+    "emptyMonth": "No notes for this month yet.",
+    "emptyYear": "No notes for this year yet.",
     "deleteNote": "Delete note"
   },
   "todoPanel": {

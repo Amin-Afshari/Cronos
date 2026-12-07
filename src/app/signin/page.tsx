@@ -2,6 +2,7 @@ import { ArrowLeftIcon } from "lucide-react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getTranslations } from "next-intl/server";
+import { Suspense } from "react";
 import { AccountCodeForm } from "@/components/account-code-form";
 import { CronosLogo } from "@/components/cronos-logo";
 import { TelegramSignInOptions } from "@/components/telegram-signin-options";
@@ -20,11 +21,13 @@ export async function generateMetadata() {
 export default async function SignInPage() {
   const t = await getTranslations("signin");
 
-  // Already signed in on this device: nothing to do here.
-  if (await getCurrentProfile()) redirect("/");
-
   return (
     <div className="mx-auto flex max-w-sm flex-col gap-6 py-12">
+      {/* Reading the session is request-time work: keep it behind a boundary
+          so the rest of the page can still ship as a prerendered shell. */}
+      <Suspense fallback={null}>
+        <SignInGate />
+      </Suspense>
       <Link
         href="/"
         prefetch={false}
@@ -69,4 +72,10 @@ export default async function SignInPage() {
       </Link>
     </div>
   );
+}
+
+/** Already signed in on this device: nothing to do here. */
+async function SignInGate() {
+  if (await getCurrentProfile()) redirect("/");
+  return null;
 }
