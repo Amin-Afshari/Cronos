@@ -1,7 +1,7 @@
 "use client";
 
 import { cn } from "cn";
-import { PlusIcon, Trash2Icon } from "lucide-react";
+import { MinusIcon, PlusIcon, Trash2Icon } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
@@ -154,9 +154,26 @@ export function AddDisciplineInline({
   const locale = useLocale();
   const [title, setTitle] = useState("");
   const [frequency, setFrequency] = useState("DAILY");
-  const [timesPerWeek, setTimesPerWeek] = useState(3);
+  // Empty string is a real editing state: clearing the field must not snap to 1.
+  const [timesPerWeek, setTimesPerWeek] = useState<number | "">(3);
   const [weekdays, setWeekdays] = useState<number[]>([0, 2, 4]);
   const [pending, startTransition] = useTransition();
+
+  const timesValue = timesPerWeek === "" ? 1 : timesPerWeek;
+
+  function changeTimes(raw: string) {
+    if (raw === "") {
+      setTimesPerWeek("");
+      return;
+    }
+    const parsed = Number(raw);
+    if (!Number.isFinite(parsed)) return;
+    setTimesPerWeek(Math.min(6, Math.max(1, Math.trunc(parsed))));
+  }
+
+  function stepTimes(delta: number) {
+    setTimesPerWeek(Math.min(6, Math.max(1, timesValue + delta)));
+  }
 
   function submit() {
     const trimmed = title.trim();
@@ -171,7 +188,8 @@ export function AddDisciplineInline({
         title: trimmed,
         frequency,
         weekdays: frequency === "WEEKDAYS" ? weekdays : [],
-        timesPerWeek: frequency === "PER_WEEK" ? timesPerWeek : undefined,
+        timesPerWeek:
+          frequency === "PER_WEEK" ? (timesPerWeek === "" ? 1 : timesPerWeek) : undefined,
         color: DISCIPLINE_COLORS[Math.floor(Math.random() * DISCIPLINE_COLORS.length)],
         scope,
         scopeStart,
@@ -226,16 +244,41 @@ export function AddDisciplineInline({
             : "grid-rows-[0fr] opacity-0"
         }`}
       >
-        <div className="overflow-hidden">
-          <input
-            type="number"
-            min={1}
-            max={6}
-            value={timesPerWeek}
-            onChange={(e) => setTimesPerWeek(Number(e.target.value) || 1)}
-            aria-label={t("timesPerWeek")}
-            className="border-input bg-input/30 h-8 w-14 rounded-lg border px-2 text-center text-sm outline-none"
-          />
+        <div className="overflow-hidden pt-1">
+          <div className="border-input bg-input/30 focus-within:border-ring flex h-8 w-fit items-center overflow-hidden rounded-lg border transition-colors">
+            <button
+              type="button"
+              onClick={() => stepTimes(-1)}
+              disabled={timesValue <= 1}
+              aria-label={t("decrease")}
+              title={t("decrease")}
+              className="text-muted-foreground hover:bg-primary/10 hover:text-primary flex size-8 shrink-0 items-center justify-center transition-colors disabled:cursor-not-allowed disabled:opacity-30"
+            >
+              <MinusIcon className="size-3.5" />
+            </button>
+            <input
+              type="number"
+              min={1}
+              max={6}
+              value={timesPerWeek}
+              onChange={(e) => changeTimes(e.target.value)}
+              onBlur={() => {
+                if (timesPerWeek === "") setTimesPerWeek(1);
+              }}
+              aria-label={t("timesPerWeek")}
+              className="w-10 min-w-0 [appearance:textfield] bg-transparent text-center text-sm tabular-nums outline-none [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+            />
+            <button
+              type="button"
+              onClick={() => stepTimes(1)}
+              disabled={timesValue >= 6}
+              aria-label={t("increase")}
+              title={t("increase")}
+              className="text-muted-foreground hover:bg-primary/10 hover:text-primary flex size-8 shrink-0 items-center justify-center transition-colors disabled:cursor-not-allowed disabled:opacity-30"
+            >
+              <PlusIcon className="size-3.5" />
+            </button>
+          </div>
         </div>
       </div>
       <div

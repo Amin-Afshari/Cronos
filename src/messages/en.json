@@ -191,6 +191,8 @@
     "addForMonth": "Add a discipline for this month…",
     "addForYear": "Add a discipline for this year…",
     "timesPerWeek": "times / week",
+    "decrease": "Decrease times per week",
+    "increase": "Increase times per week",
     "emptyDay": "No disciplines for today.",
     "emptyWeek": "No disciplines for this week.",
     "emptyMonth": "No disciplines for this month.",
