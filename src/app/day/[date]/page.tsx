@@ -11,21 +11,17 @@ import { PeriodSkeleton } from "@/components/period-skeleton";
 import { TodoPanel } from "@/components/todo-panel";
 import { dirFor } from "@/i18n/config";
 import { dayLong, num, yearTitle } from "@/i18n/format";
-import { getDisciplinesForDay, getLogsInRange, getTodos } from "@/lib/data";
+import { getDayRows, getTodos } from "@/lib/data";
 import {
   addDaysISO,
   dayOfYear,
+  daysBetweenISO,
+  isValidISODate,
   jalaliParts,
   todayISO,
+  toISOFromUTC,
   weekStartOfISO,
 } from "@/lib/dates";
-import {
-  addLogToMap,
-  compareDisciplines,
-  shouldShowOnDay,
-  weekCompletions,
-  weekTarget,
-} from "@/lib/disciplines";
 import { getLifeStats } from "@/lib/life";
 import { getCurrentProfile } from "@/lib/session";
 
@@ -45,7 +41,7 @@ async function DayContent({ params }: DayPageProps) {
   await io();
 
   const { date } = await params;
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) redirect("/");
+  if (!isValidISODate(date)) redirect("/day/current");
 
   const profile = await getCurrentProfile();
   if (!profile) redirect("/onboarding");
@@ -59,23 +55,13 @@ async function DayContent({ params }: DayPageProps) {
 
   const today = todayISO();
   const weekStart = weekStartOfISO(date, locale);
-  const weekEnd = addDaysISO(weekStart, 6);
-
-  const [disciplines, logs, todos] = await Promise.all([
-    getDisciplinesForDay(profile.id, date, locale),
-    getLogsInRange(profile.id, weekStart, weekEnd),
+  const [rows, todos] = await Promise.all([
+    getDayRows(profile.id, date, locale),
     getTodos(profile.id, "DAY", date),
   ]);
 
-  const doneMap = new Map<string, Set<string>>();
-  for (const log of logs) addLogToMap(doneMap, log.disciplineId, log.date);
-  const noLogs = new Set<string>();
-  const logsFor = (id: string) => doneMap.get(id) ?? noLogs;
-
-  const due = [...disciplines]
-    .sort(compareDisciplines)
-    .filter((d) => shouldShowOnDay(d, date, logsFor(d.id), locale));
-  const stats = getLifeStats(profile.birthDate, profile.lifespanYears, today, locale);
+  const stats = getLifeStats(profile.birthDate, profile.lifespanYears, date, locale);
+  const birth = toISOFromUTC(profile.birthDate);
   const isToday = date === today;
   const dayInfo = dayOfYear(date, locale);
   const dayYear = locale === "fa" ? jalaliParts(date).year : Number(date.slice(0, 4));
@@ -88,10 +74,14 @@ async function DayContent({ params }: DayPageProps) {
           value={num(dayInfo.day, locale)}
           outOf={t("ofTotal", { total: num(dayInfo.total, locale) })}
           label={yearTitle(dayYear, locale)}
-          footer={t("lifeDays", {
-            n: num(stats.daysLived + 1, locale),
-            total: num(Math.round(profile.lifespanYears * 365.2425), locale),
-          })}
+          footer={
+            date >= birth && date < stats.projectedFinal
+              ? t("lifeDays", {
+                  n: num(stats.daysLived + 1, locale),
+                  total: num(daysBetweenISO(birth, stats.projectedFinal), locale),
+                })
+              : undefined
+          }
           ratio={(dayInfo.day / dayInfo.total) * 100}
           locale={locale}
         />
@@ -124,16 +114,8 @@ async function DayContent({ params }: DayPageProps) {
 
       <SectionCard title={t("disciplines")} description={t("disciplinesHint")}>
         <DayDisciplineList
-          rows={due.map((d) => ({
-            id: d.id,
-            date,
-            title: d.title,
-            color: d.color,
-            done: logsFor(d.id).has(date),
-            description: d.description,
-            weekDone: weekCompletions(logsFor(d.id), date, locale),
-            weekTarget: weekTarget(d),
-          }))}
+          rows={rows}
+          future={date > today}
           emptyLabel={tDisc("emptyDay")}
           showDescription
           showWeekProgress

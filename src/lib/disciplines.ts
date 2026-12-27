@@ -1,5 +1,6 @@
 import type { Discipline } from "@/generated/prisma/client";
 import { addDaysISO, weekdayOfISO, weekStartOfISO } from "./dates";
+import { calendarPairOfISO } from "./locale-period";
 
 export type DisciplineData = Pick<
   Discipline,
@@ -57,7 +58,18 @@ export function addLogToMap(
 }
 
 /** Is the discipline due (or allowed) on the given day? */
-export function isDueOn(d: DisciplineData, iso: string): boolean {
+export function isDueOn(d: DisciplineData, iso: string, locale = "en"): boolean {
+  if (isScoped(d)) {
+    if (!d.scopeStart || iso < d.scopeStart) return false;
+    if (d.scope === "WEEK") {
+      if (weekStartOfISO(iso, locale) !== d.scopeStart) return false;
+    } else {
+      const start = calendarPairOfISO(d.scopeStart, locale);
+      const day = calendarPairOfISO(iso, locale);
+      if (day.year !== start.year || (d.scope === "MONTH" && day.month !== start.month))
+        return false;
+    }
+  }
   switch (d.frequency) {
     case "DAILY":
       return true;
@@ -70,7 +82,25 @@ export function isDueOn(d: DisciplineData, iso: string): boolean {
   }
 }
 
-/** Required/expected number of completions within one week (Mon–Sun). */
+/** Daily grid totals use the same scheduled habits for both counts. A flexible
+ * weekly target has no daily due date, even on a day it was checked. */
+export function dayProgress(
+  disciplines: DisciplineData[],
+  doneMap: Map<string, Set<string>>,
+  iso: string,
+  locale = "en",
+): { done: number; due: number } {
+  let due = 0;
+  let done = 0;
+  for (const d of disciplines) {
+    if (d.frequency === "PER_WEEK" || !isDueOn(d, iso, locale)) continue;
+    due++;
+    if (doneMap.get(d.id)?.has(iso)) done++;
+  }
+  return { done, due };
+}
+
+/** Required/expected number of completions within one full week. */
 export function weekTarget(d: DisciplineData): number {
   switch (d.frequency) {
     case "DAILY":
@@ -85,13 +115,34 @@ export function weekTarget(d: DisciplineData): number {
 }
 
 /** Days of the locale's week on which the discipline is due. */
-export function dueDaysInWeek(d: DisciplineData, weekStart: string): string[] {
+export function dueDaysInWeek(
+  d: DisciplineData,
+  weekStart: string,
+  locale = "en",
+): string[] {
   const days: string[] = [];
   for (let i = 0; i < 7; i++) {
     const iso = addDaysISO(weekStart, i);
-    if (isDueOn(d, iso)) days.push(iso);
+    if (isDueOn(d, iso, locale)) days.push(iso);
   }
   return days;
+}
+
+/** Count only eligible dates, including partial weeks at either end of a scope. */
+export function weekProgress(
+  d: DisciplineData,
+  doneSet: Set<string>,
+  iso: string,
+  locale = "en",
+  through?: string,
+): { done: number; target: number } {
+  const days = dueDaysInWeek(d, weekStartOfISO(iso, locale), locale);
+  const target =
+    d.frequency === "PER_WEEK" ? Math.min(weekTarget(d), days.length) : days.length;
+  const count = days.filter(
+    (day) => (!through || day <= through) && doneSet.has(day),
+  ).length;
+  return { done: Math.min(count, target), target };
 }
 
 /** Completions of a discipline in the week that contains `iso`. */
@@ -121,9 +172,10 @@ export function shouldShowOnDay(
   doneSet: Set<string>,
   locale = "en",
 ): boolean {
-  if (!isDueOn(d, iso)) return false;
+  if (!isDueOn(d, iso, locale)) return false;
   if (d.frequency !== "PER_WEEK" || doneSet.has(iso)) return true;
-  return weekCompletions(doneSet, iso, locale) < weekTarget(d);
+  const { done, target } = weekProgress(d, doneSet, iso, locale);
+  return done < target;
 }
 
 /**
@@ -141,16 +193,12 @@ export function streakFor(
   const thisWeek = weekStartOfISO(today, locale);
 
   if (d.frequency === "PER_WEEK") {
-    const target = weekTarget(d);
     let streak = 0;
     let week = thisWeek;
     for (let i = 0; i < 520; i++) {
-      if (since && week < since) break;
-      let count = 0;
-      for (let k = 0; k < 7; k++) {
-        if (doneSet.has(addDaysISO(week, k))) count++;
-      }
-      if (count >= target) {
+      if (since && addDaysISO(week, 6) < since) break;
+      const { done, target } = weekProgress(d, doneSet, week, locale, today);
+      if (target > 0 && done >= target) {
         streak++;
       } else if (week !== thisWeek) {
         break;
@@ -164,7 +212,7 @@ export function streakFor(
   let cursor = today;
   for (let i = 0; i < 3650; i++) {
     if (since && cursor < since) break;
-    if (isDueOn(d, cursor)) {
+    if (isDueOn(d, cursor, locale)) {
       if (doneSet.has(cursor)) {
         streak++;
       } else if (cursor !== today) {

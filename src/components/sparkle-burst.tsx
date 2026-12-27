@@ -48,7 +48,7 @@ export function SparkleBurst({ burstId, color }: { burstId: number; color: strin
       {sparks.map((spark, i) => (
         <motion.span
           key={spark.id}
-          className="absolute top-1/2 left-1/2 block rounded-none"
+          className="absolute top-1/2 left-1/2 block rounded-full"
           style={{
             width: spark.size,
             height: spark.size,

@@ -5,10 +5,12 @@ import { getLocale } from "next-intl/server";
 import { isFaLocale } from "@/i18n/config";
 import { revalidateFor } from "@/lib/data";
 import {
+  isValidISODate,
   jalaliMonthStart,
   jalaliParts,
   jalaliYearStart,
   monthStartISO,
+  todayISO,
   weekStartOfISO,
   yearStartOfISO,
 } from "@/lib/dates";
@@ -36,8 +38,7 @@ function resolveScope(input: DisciplineInput, locale: string) {
   if (!SCOPES.has(input.scope)) return { ok: false as const, error: "generic" };
 
   const raw = input.scopeStart ?? "";
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(raw))
-    return { ok: false as const, error: "pickPeriod" };
+  if (!isValidISODate(raw)) return { ok: false as const, error: "pickPeriod" };
 
   const isFa = isFaLocale(locale);
   const parts = jalaliParts(raw);
@@ -190,8 +191,9 @@ export async function toggleDisciplineDay(
   date: string,
   done: boolean,
 ) {
+  if (!isValidISODate(date) || (done && date > todayISO())) return false;
   const existing = await ownedDiscipline(disciplineId);
-  if (!existing) return;
+  if (!existing) return false;
 
   if (done) {
     await prisma.disciplineLog.upsert({
@@ -203,4 +205,5 @@ export async function toggleDisciplineDay(
     await prisma.disciplineLog.deleteMany({ where: { disciplineId, date } });
   }
   revalidateFor("DAY", date, await getLocale());
+  return true;
 }

@@ -4,7 +4,6 @@ import { dirFor } from "@/i18n/config";
 import { num } from "@/i18n/format";
 import { diffJalaliYMD, diffYMD, todayISO } from "@/lib/dates";
 import type { LifeStats } from "@/lib/life";
-import { LiveClock } from "./live-clock";
 import { ProgressRing } from "./progress-ring";
 
 interface HeroProps {
@@ -110,7 +109,7 @@ function Tile({
   );
 }
 
-/** The clock and age rail that opens the dashboard. */
+/** Keep the age detail with the rest of the life calendar. */
 export async function TimeAgeStrip({
   birthDate,
   locale,
@@ -125,24 +124,16 @@ export async function TimeAgeStrip({
       : diffYMD(birthDate, todayISO());
 
   return (
-    <section
-      dir={dirFor(locale)}
-      className="animate-rise relative isolate flex flex-wrap items-center justify-between gap-3"
-    >
-      <LiveClock label={t("liveNow")} />
-      <div className="border-border/60 bg-card/60 flex items-center gap-2 rounded-none border px-2.5 py-1 backdrop-blur-sm">
-        <span className="text-muted-foreground text-[9px] tracking-[0.18em] uppercase">
-          {t("ageLabel")}
-        </span>
-        <span className="text-primary font-mono text-[11px] tabular-nums">
-          {t("ageDetailed", {
-            years: num(age.years, locale),
-            months: num(age.months, locale),
-            days: num(age.days, locale),
-          })}
-        </span>
-      </div>
-    </section>
+    <div className="flex flex-wrap items-center gap-2 text-sm">
+      <span className="text-muted-foreground">{t("ageLabel")}</span>
+      <span className="text-primary tabular-nums">
+        {t("ageDetailed", {
+          years: age.years,
+          months: age.months,
+          days: age.days,
+        })}
+      </span>
+    </div>
   );
 }
 

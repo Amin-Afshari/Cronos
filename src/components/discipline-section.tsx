@@ -58,7 +58,7 @@ export function OriginBadge({ scope }: { scope: string }) {
           ? "originMonth"
           : "originWeek";
   return (
-    <span className="border-border/70 text-muted-foreground rounded-none border px-1.5 py-px text-[9px] tracking-wide uppercase">
+    <span className="border-border/70 text-muted-foreground rounded-md border px-1.5 py-px text-[9px] tracking-wide uppercase">
       {t(key)}
     </span>
   );
@@ -387,16 +387,16 @@ export function PeriodDisciplines({
           >
             <span className="relative flex size-3.5 shrink-0 items-center justify-center">
               <span
-                className="absolute size-3.5 rounded-none opacity-50 blur-[5px]"
+                className="absolute size-3.5 rounded-full opacity-50 blur-[5px]"
                 style={{ backgroundColor: d.color }}
               />
               <span
-                className="ring-background size-2.5 rounded-none ring-2"
+                className="ring-background size-2.5 rounded-full ring-2"
                 style={{ backgroundColor: d.color }}
               />
             </span>
             <DisciplineTitleWithActions id={d.id} title={d.title} />
-            <span className="text-muted-foreground bg-muted/60 hidden shrink-0 rounded-none px-2 py-0.5 text-[10px] sm:inline">
+            <span className="text-muted-foreground bg-muted/60 hidden shrink-0 rounded-md px-2 py-0.5 text-[10px] sm:inline">
               {frequencyText(d, locale, t)}
             </span>
             <OriginBadge scope={d.scope} />

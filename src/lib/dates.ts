@@ -46,7 +46,7 @@ export const MONTH_SHORT = [
 ] as const;
 
 export function toISO(d: Date): string {
-  const y = d.getFullYear();
+  const y = String(d.getFullYear()).padStart(4, "0");
   const m = String(d.getMonth() + 1).padStart(2, "0");
   const day = String(d.getDate()).padStart(2, "0");
   return `${y}-${m}-${day}`;
@@ -54,7 +54,7 @@ export function toISO(d: Date): string {
 
 /** For Prisma `@db.Date` columns, which round-trip as UTC-midnight Dates. */
 export function toISOFromUTC(d: Date): string {
-  const y = d.getUTCFullYear();
+  const y = String(d.getUTCFullYear()).padStart(4, "0");
   const m = String(d.getUTCMonth() + 1).padStart(2, "0");
   const day = String(d.getUTCDate()).padStart(2, "0");
   return `${y}-${m}-${day}`;
@@ -65,9 +65,17 @@ export function toUTCDate(iso: string): Date {
   return new Date(`${iso}T00:00:00Z`);
 }
 
+/** Reject impossible dates as well as non-canonical keys (Date normalizes Feb 30). */
+export function isValidISODate(date: string): boolean {
+  return (
+    /^\d{4}-\d{2}-\d{2}$/.test(date) &&
+    !date.startsWith("0000-") &&
+    toISOFromUTC(toUTCDate(date)) === date
+  );
+}
+
 export function fromISO(iso: string): Date {
-  const [y, m, d] = iso.split("-").map(Number);
-  return new Date(y, m - 1, d);
+  return new Date(`${iso}T00:00:00`);
 }
 
 export function todayISO(): string {
@@ -75,9 +83,9 @@ export function todayISO(): string {
 }
 
 export function addDaysISO(iso: string, n: number): string {
-  const d = fromISO(iso);
-  d.setDate(d.getDate() + n);
-  return toISO(d);
+  const d = toUTCDate(iso);
+  d.setUTCDate(d.getUTCDate() + n);
+  return toISOFromUTC(d);
 }
 
 export function addWeeksISO(iso: string, n: number): string {
@@ -86,7 +94,7 @@ export function addWeeksISO(iso: string, n: number): string {
 
 /** Monday = 0 ... Sunday = 6 */
 export function weekdayOfISO(iso: string): number {
-  return (fromISO(iso).getDay() + 6) % 7;
+  return (toUTCDate(iso).getUTCDay() + 6) % 7;
 }
 
 /** Monday of the week containing `iso`. */
@@ -99,14 +107,13 @@ export function mondayOfISO(iso: string): string {
  * Saturday in the Persian (Shamsi) view.
  */
 export function weekStartOfISO(iso: string, locale = "en"): string {
-  const day = fromISO(iso).getDay();
-  const back = isFaLocale(locale) ? (day + 1) % 7 : (day + 6) % 7;
+  const day = weekdayOfISO(iso);
+  const back = isFaLocale(locale) ? (day + 2) % 7 : day;
   return addDaysISO(iso, -back);
 }
 
 export function daysBetweenISO(a: string, b: string): number {
-  const ms = fromISO(b).getTime() - fromISO(a).getTime();
-  return Math.round(ms / 86400000);
+  return (toUTCDate(b).getTime() - toUTCDate(a).getTime()) / 86400000;
 }
 
 export function daysInMonth(year: number, month1: number): number {
@@ -114,7 +121,7 @@ export function daysInMonth(year: number, month1: number): number {
 }
 
 export function monthStartISO(year: number, month1: number): string {
-  return `${year}-${String(month1).padStart(2, "0")}-01`;
+  return `${String(year).padStart(4, "0")}-${String(month1).padStart(2, "0")}-01`;
 }
 
 export function monthStartOfISO(iso: string): string {
@@ -123,7 +130,7 @@ export function monthStartOfISO(iso: string): string {
 }
 
 export function yearStartOfISO(iso: string): string {
-  return `${fromISO(iso).getFullYear()}-01-01`;
+  return monthStartISO(yearOfISO(iso), 1);
 }
 
 /** Calendar-safe add months (clamps end-of-month overflow). */
@@ -201,26 +208,8 @@ export function diffYMD(
   };
 }
 
-/**
- * ISO week number and its week-year for a Monday-anchored week. The week-year
- * can differ from the calendar year at the turn of the year (week 1 is the
- * week containing the first Thursday).
- */
-function isoWeekInfo(iso: string): { week: number; year: number } {
-  const d = fromISO(iso);
-  const thursday = new Date(d.getFullYear(), d.getMonth(), d.getDate());
-  thursday.setDate(thursday.getDate() - weekdayOfISO(iso) + 3);
-
-  const year = thursday.getFullYear();
-  const jan4 = new Date(year, 0, 4);
-  jan4.setDate(jan4.getDate() - ((jan4.getDay() + 6) % 7) + 3);
-
-  const week =
-    1 + Math.round((thursday.getTime() - jan4.getTime()) / (7 * 24 * 60 * 60 * 1000));
-  return { week, year };
-}
-
 const JALALI_PARTS_FORMATTER = new Intl.DateTimeFormat("en-US-u-ca-persian-nu-latn", {
+  timeZone: "UTC",
   year: "numeric",
   month: "numeric",
   day: "numeric",
@@ -228,7 +217,11 @@ const JALALI_PARTS_FORMATTER = new Intl.DateTimeFormat("en-US-u-ca-persian-nu-la
 
 /** Jalali (Shamsi) year/month/day for an ISO date, as plain numbers. */
 export function jalaliParts(iso: string): { year: number; month: number; day: number } {
-  const parts = JALALI_PARTS_FORMATTER.formatToParts(fromISO(iso));
+  return persianParts(toUTCDate(iso));
+}
+
+function persianParts(date: Date) {
+  const parts = JALALI_PARTS_FORMATTER.formatToParts(date);
   const value = (type: Intl.DateTimeFormatPartTypes) =>
     Number(parts.find((p) => p.type === type)?.value ?? "0");
   return { year: value("year"), month: value("month"), day: value("day") };
@@ -237,28 +230,24 @@ export function jalaliParts(iso: string): { year: number; month: number; day: nu
 /** Gregorian Date for a Jalali date (binary search over Intl's conversion). */
 export function gregorianFromJalali(jy: number, jm: number, jd: number): Date {
   const target = jy * 10000 + jm * 100 + jd;
-  const key = (time: number) => {
-    const p = jalaliParts(toISO(new Date(time)));
-    return p.year * 10000 + p.month * 100 + p.day;
-  };
-
-  let lo = new Date(1900, 0, 1).getTime();
-  let hi = new Date(2100, 11, 31).getTime();
+  // A Jalali year overlaps two Gregorian years. Search whole civil days, not
+  // timestamps: local midnight can jump at DST and a fixed 2100 cap clips lives.
+  const base = new Date(0);
+  base.setUTCFullYear(jy + 621, 0, 1);
+  const at = (day: number) => new Date(base.getTime() + day * 86400000);
+  let lo = 0;
+  let hi = 2 * 366;
   while (lo < hi) {
     const mid = lo + Math.floor((hi - lo) / 2);
-    if (key(mid) < target) lo = mid + 86400000;
+    const p = persianParts(at(mid));
+    if (p.year * 10000 + p.month * 100 + p.day < target) lo = mid + 1;
     else hi = mid;
   }
-  return new Date(lo);
+  return fromISO(toISOFromUTC(at(lo)));
 }
 
 function jalaliMonthLength(year: number, month: number): number {
-  const next =
-    month === 12
-      ? gregorianFromJalali(year + 1, 1, 1)
-      : gregorianFromJalali(year, month + 1, 1);
-  const lastDay = jalaliParts(toISO(new Date(next.getTime() - 86400000)));
-  return lastDay.day;
+  return jalaliParts(addDaysISO(jalaliMonthNext(year, month), -1)).day;
 }
 
 /** Exact years/months/days between two dates in the Jalali calendar. */
@@ -266,10 +255,12 @@ export function diffJalaliYMD(
   from: string,
   to: string,
 ): { years: number; months: number; days: number } {
+  if (from >= to) return { years: 0, months: 0, days: 0 };
   const f = jalaliParts(from);
   const t = jalaliParts(to);
   let totalMonths = (t.year - f.year) * 12 + (t.month - f.month);
-  if (t.day < f.day) totalMonths--;
+  // A shorter month's final day counts as the clamped anniversary.
+  if (t.day < f.day && t.day < jalaliMonthLength(t.year, t.month)) totalMonths--;
 
   const years = Math.max(0, Math.floor(totalMonths / 12));
   const months = Math.max(0, totalMonths % 12);
@@ -283,6 +274,14 @@ export function diffJalaliYMD(
   return { years, months, days: Math.max(0, daysBetweenISO(anchor, to)) };
 }
 
+/** ISO week 1 contains January 4. The first Jalali week contains Farvardin 1. */
+export function firstWeekStartOfYear(year: number, locale = "en"): string {
+  return weekStartOfISO(
+    isFaLocale(locale) ? jalaliYearStart(year) : addDaysISO(monthStartISO(year, 1), 3),
+    locale,
+  );
+}
+
 /**
  * Week number within its year: ISO weeks for `en`, Shamsi weeks (Saturday
  * start, Farvardin 1 as the first week) for `fa`.
@@ -291,13 +290,12 @@ export function weekOfYearInfo(
   weekStart: string,
   locale = "en",
 ): { week: number; year: number } {
-  if (!isFaLocale(locale)) return isoWeekInfo(weekStart);
-
-  // A week straddling Nowruz belongs to the year of its Friday.
-  const year = jalaliParts(addDaysISO(weekStart, 6)).year;
-  const first = gregorianFromJalali(year, 1, 1);
-  const firstSaturday = weekStartOfISO(toISO(first), "fa");
-  const week = Math.max(1, 1 + Math.floor(daysBetweenISO(firstSaturday, weekStart) / 7));
+  const start = weekStartOfISO(weekStart, locale);
+  // The ISO week belongs to its Thursday; a Jalali week belongs to its Friday.
+  const year = isFaLocale(locale)
+    ? jalaliParts(addDaysISO(start, 6)).year
+    : yearOfISO(addDaysISO(start, 3));
+  const week = 1 + daysBetweenISO(firstWeekStartOfYear(year, locale), start) / 7;
   return { week, year };
 }
 
@@ -355,15 +353,14 @@ export function dayOfYear(iso: string, locale = "en"): { day: number; total: num
   if (isFaLocale(locale)) {
     const p = jalaliParts(iso);
     const yearStart = jalaliYearStart(p.year);
-    const last = new Date(gregorianFromJalali(p.year + 1, 1, 1).getTime() - 86400000);
     return {
-      day: Math.max(1, daysBetweenISO(yearStart, iso) + 1),
-      total: daysBetweenISO(yearStart, toISO(last)) + 1,
+      day: daysBetweenISO(yearStart, iso) + 1,
+      total: daysBetweenISO(yearStart, jalaliYearStart(p.year + 1)),
     };
   }
   const year = fromISO(iso).getFullYear();
-  const first = `${year}-01-01`;
-  const next = `${year + 1}-01-01`;
+  const first = monthStartISO(year, 1);
+  const next = monthStartISO(year + 1, 1);
   return {
     day: daysBetweenISO(first, iso) + 1,
     total: daysBetweenISO(first, next),
@@ -372,13 +369,7 @@ export function dayOfYear(iso: string, locale = "en"): { day: number; total: num
 
 /** How many week-groups belong to a calendar year in the active calendar. */
 export function weeksInYear(year: number, locale = "en"): number {
-  const first = weekStartOfISO(
-    isFaLocale(locale) ? jalaliYearStart(year) : `${year}-01-01`,
-    locale,
-  );
-  const next = weekStartOfISO(
-    isFaLocale(locale) ? jalaliYearStart(year + 1) : `${year + 1}-01-01`,
-    locale,
-  );
-  return Math.max(1, Math.round(daysBetweenISO(first, next) / 7));
+  const first = firstWeekStartOfYear(year, locale);
+  const next = firstWeekStartOfYear(year + 1, locale);
+  return daysBetweenISO(first, next) / 7;
 }

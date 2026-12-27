@@ -5,7 +5,7 @@ interface ChronoNumberProps {
   value: string;
   outOf: string;
   label: string;
-  footer: string;
+  footer?: string;
   locale: string;
   ratio?: number;
   compact?: boolean;
@@ -154,19 +154,21 @@ export function ChronoNumber({
           </span>
           <span
             data-slot="chrono-out"
-            className="text-primary border-primary/25 bg-primary/10 inline-block rounded-none border px-2.5 py-0.5 text-sm font-semibold tracking-wider tabular-nums"
+            className="text-primary border-primary/25 bg-primary/10 inline-block rounded-full border px-2.5 py-0.5 text-sm font-semibold tracking-wider tabular-nums"
           >
             {outOf}
           </span>
         </div>
       </div>
 
-      <p
-        className="text-primary border-primary/20 bg-primary/8 mt-2.5 rounded-none border px-3.5 py-1 text-center text-[13px] leading-[1.9] font-semibold tracking-wide tabular-nums"
-        style={textStyle}
-      >
-        {footer}
-      </p>
+      {footer ? (
+        <p
+          className="text-primary border-primary/20 bg-primary/8 mt-2.5 rounded-full border px-3.5 py-1 text-center text-[13px] leading-[1.9] font-semibold tracking-wide tabular-nums"
+          style={textStyle}
+        >
+          {footer}
+        </p>
+      ) : null}
     </div>
   );
 }

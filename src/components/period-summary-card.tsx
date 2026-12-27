@@ -67,8 +67,9 @@ const LABELS = {
 interface PeriodSummaryCardProps {
   kind: PeriodCardKind;
   locale: string;
+  today: string;
   initialData: PeriodCardData;
-  delay: number;
+  delay?: number;
 }
 
 function isFa(locale: string): boolean {
@@ -82,8 +83,9 @@ function isFa(locale: string): boolean {
 export function PeriodSummaryCard({
   kind,
   locale,
+  today,
   initialData,
-  delay,
+  delay = 0,
 }: PeriodSummaryCardProps) {
   const t = useTranslations("dashboard");
   const tCommon = useTranslations("common");
@@ -167,7 +169,7 @@ export function PeriodSummaryCard({
 
   return (
     <Card
-      className="animate-rise h-full"
+      className="animate-rise relative h-full"
       style={
         {
           animationDelay: `${delay}ms`,
@@ -286,6 +288,7 @@ export function PeriodSummaryCard({
                   weekTarget: d.weekTarget,
                 }))}
                 emptyLabel={tDisc(labels.disciplineEmpty)}
+                future={data.startDate > today}
                 showWeekProgress
               />
             ) : (
@@ -297,7 +300,7 @@ export function PeriodSummaryCard({
                     className="hover:bg-muted/50 flex items-center gap-3 rounded-lg px-2 py-1.5 transition-colors"
                   >
                     <span
-                      className="size-2.5 shrink-0 rounded-none"
+                      className="size-2.5 shrink-0 rounded-full"
                       style={{ backgroundColor: d.color }}
                     />
                     <ProgressRing

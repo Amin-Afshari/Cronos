@@ -29,7 +29,6 @@ import {
 } from "@/lib/data";
 import {
   addDaysISO,
-  jalaliParts,
   monthBounds,
   shiftMonth,
   todayISO,
@@ -38,8 +37,9 @@ import {
   weekOfYearInfo,
   weekStartOfISO,
 } from "@/lib/dates";
-import { isDueOn } from "@/lib/disciplines";
-import { isStaleCalendarYear } from "@/lib/locale-period";
+import { addLogToMap, dayProgress } from "@/lib/disciplines";
+import { lifeMonthAt } from "@/lib/life";
+import { calendarPairOfISO, isStaleCalendarYear } from "@/lib/locale-period";
 import { getCurrentProfile } from "@/lib/session";
 
 interface PageProps {
@@ -61,8 +61,8 @@ async function MonthContent({ params }: PageProps) {
   const year = Number(yearStr);
   const month = Number(monthStr);
   if (
-    !Number.isInteger(year) ||
-    !Number.isInteger(month) ||
+    !/^\d{1,4}$/.test(yearStr) ||
+    !/^\d{1,2}$/.test(monthStr) ||
     year < 1 ||
     year > 9999 ||
     month < 1 ||
@@ -83,13 +83,7 @@ async function MonthContent({ params }: PageProps) {
   ]);
 
   const today = todayISO();
-  const currentPair =
-    locale === "fa"
-      ? (() => {
-          const p = jalaliParts(today);
-          return { year: p.year, month: p.month };
-        })()
-      : { year: Number(today.slice(0, 4)), month: Number(today.slice(5, 7)) };
+  const currentPair = calendarPairOfISO(today, locale);
   // A locale switch can leave a year from the other calendar in the URL.
   // Send those stale URLs to the canonical month for the current calendar.
   if (isStaleCalendarYear(year, currentPair.year, profile.lifespanYears))
@@ -101,11 +95,10 @@ async function MonthContent({ params }: PageProps) {
   const monthLabelText = monthLabel(year, month, locale);
   const yearTitleText = yearTitle(year, locale);
 
-  // Mondays whose weeks overlap this month.
-  const mondays: string[] = [];
+  const weekStarts: string[] = [];
   let cursor = weekStartOfISO(start, locale);
   while (cursor < next) {
-    mondays.push(cursor);
+    weekStarts.push(cursor);
     cursor = addDaysISO(cursor, 7);
   }
 
@@ -115,33 +108,19 @@ async function MonthContent({ params }: PageProps) {
     getPeriodName(profile.id, "MONTH", start),
     getLogsInRange(profile.id, start, addDaysISO(next, -1)),
     getDisciplinesForMonth(profile.id, start, locale),
-    getPeriodNames(profile.id, "WEEK", mondays),
+    getPeriodNames(profile.id, "WEEK", weekStarts),
   ]);
 
-  const doneByDate = new Map<string, number>();
+  const doneMap = new Map<string, Set<string>>();
   for (const log of logs) {
-    doneByDate.set(log.date, (doneByDate.get(log.date) ?? 0) + 1);
-  }
-  const dueByDate = new Map<string, number>();
-  for (const day of days) {
-    let due = 0;
-    // "N times per week" has no daily due count — it can be done on any days,
-    // so showing 0/1 under every day would be misleading. Week views handle it.
-    for (const d of disciplines) {
-      if (d.frequency !== "PER_WEEK" && isDueOn(d, day)) due++;
-    }
-    dueByDate.set(day, due);
+    if (log.date <= today) addLogToMap(doneMap, log.disciplineId, log.date);
   }
 
   const openTodos = todos.filter((todo) => !todo.done).length;
   const isCurrentMonth = currentPair.year === year && currentPair.month === month;
   const birthISO = toISOFromUTC(profile.birthDate);
-  const birthPair =
-    locale === "fa"
-      ? jalaliParts(birthISO)
-      : { year: Number(birthISO.slice(0, 4)), month: Number(birthISO.slice(5, 7)) };
-  const lifeMonth = (currentPair.year - birthPair.year) * 12 + currentPair.month;
   const lifeMonths = profile.lifespanYears * 12;
+  const lifeMonth = Math.min(lifeMonths, lifeMonthAt(birthISO, start, locale));
   const currentWeekStart = weekStartOfISO(today, locale);
 
   return (
@@ -264,8 +243,7 @@ async function MonthContent({ params }: PageProps) {
               ) : null;
             })()}
             {days.map((day) => {
-              const due = dueByDate.get(day) ?? 0;
-              const done = doneByDate.get(day) ?? 0;
+              const { done, due } = dayProgress(disciplines, doneMap, day, locale);
               const ratio = due > 0 ? done / due : 0;
               const future = day > today;
               const isToday = day === today;
@@ -328,7 +306,7 @@ async function MonthContent({ params }: PageProps) {
 
         <SectionCard title={t("weeksOfMonth")} description={t("weeksHint")}>
           <ol className="flex flex-col gap-2">
-            {mondays.map((m, i) => {
+            {weekStarts.map((m, i) => {
               const weekName = weekNames.get(m) || null;
               const info = weekOfYearInfo(m, locale);
               return (
@@ -343,7 +321,7 @@ async function MonthContent({ params }: PageProps) {
                         : "",
                     ].join(" ")}
                   >
-                    <span className="border-primary/25 bg-primary/10 flex size-11 shrink-0 flex-col items-center justify-center rounded-none border">
+                    <span className="border-primary/25 bg-primary/10 flex size-11 shrink-0 flex-col items-center justify-center rounded-lg border">
                       <span className="text-muted-foreground text-[8px] leading-none tabular-nums">
                         {num(i + 1, locale)}
                       </span>

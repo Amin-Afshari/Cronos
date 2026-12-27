@@ -3,11 +3,10 @@ import {
   addDaysISO,
   addWeeksISO,
   jalaliMonthStart,
-  jalaliParts,
-  jalaliYearStart,
   monthStartISO,
   shiftMonth,
 } from "@/lib/dates";
+import { calendarPairOfISO, calendarYearStart } from "@/lib/locale-period";
 
 export type PeriodCardKind = "DAY" | "WEEK" | "MONTH" | "YEAR";
 
@@ -45,20 +44,6 @@ export interface PeriodCardData {
   openTodos: number;
 }
 
-export { isFaLocale };
-
-function periodPair(iso: string, locale: string): { year: number; month: number } {
-  if (isFaLocale(locale)) {
-    const p = jalaliParts(iso);
-    return { year: p.year, month: p.month };
-  }
-  return { year: Number(iso.slice(0, 4)), month: Number(iso.slice(5, 7)) };
-}
-
-function yearStartOf(year: number, locale: string): string {
-  return isFaLocale(locale) ? jalaliYearStart(year) : `${year}-01-01`;
-}
-
 /** Move a card's canonical anchor by one period, in either direction. */
 export function shiftCardStart(
   kind: PeriodCardKind,
@@ -72,13 +57,13 @@ export function shiftCardStart(
     case "WEEK":
       return addWeeksISO(startDate, delta);
     case "MONTH": {
-      const { year, month } = periodPair(startDate, locale);
+      const { year, month } = calendarPairOfISO(startDate, locale);
       const shifted = shiftMonth(year, month, delta, locale);
       return isFaLocale(locale)
         ? jalaliMonthStart(shifted.year, shifted.month)
         : monthStartISO(shifted.year, shifted.month);
     }
     case "YEAR":
-      return yearStartOf(periodPair(startDate, locale).year + delta, locale);
+      return calendarYearStart(calendarPairOfISO(startDate, locale).year + delta, locale);
   }
 }

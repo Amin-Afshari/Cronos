@@ -35,6 +35,7 @@ import {
 import {
   addDaysISO,
   addWeeksISO,
+  isValidISODate,
   todayISO,
   weekOfYearInfo,
   weekStartOfISO,
@@ -44,7 +45,7 @@ import {
   addLogToMap,
   compareDisciplines,
   shouldShowOnDay,
-  weekTarget,
+  weekProgress,
 } from "@/lib/disciplines";
 import { cellForDate, getLifeStats } from "@/lib/life";
 import { getCurrentProfile } from "@/lib/session";
@@ -65,7 +66,7 @@ async function WeekContent({ params }: PageProps) {
   await io();
 
   const { start } = await params;
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(start)) redirect("/week/current");
+  if (!isValidISODate(start)) redirect("/week/current");
   const today = todayISO();
 
   const profile = await getCurrentProfile();
@@ -97,7 +98,9 @@ async function WeekContent({ params }: PageProps) {
     ]);
 
   const doneMap = new Map<string, Set<string>>();
-  for (const log of logs) addLogToMap(doneMap, log.disciplineId, log.date);
+  for (const log of logs) {
+    if (log.date <= today) addLogToMap(doneMap, log.disciplineId, log.date);
+  }
   const taskDone = new Map<string, Set<string>>();
   for (const log of todoLogs) {
     const set = taskDone.get(log.todoId) ?? new Set<string>();
@@ -107,12 +110,17 @@ async function WeekContent({ params }: PageProps) {
 
   const stats = getLifeStats(profile.birthDate, profile.lifespanYears, today, locale);
   const weekIndex =
-    weekStart >= stats.birthWeekStart
-      ? cellForDate(stats.birthWeekStart, weekStart) + 1
-      : null;
+    weekStart < stats.birthWeekStart
+      ? 0
+      : Math.min(stats.totalWeeks, cellForDate(stats.birthWeekStart, weekStart) + 1);
   const yearWeek = weekOfYearInfo(weekStart, locale);
+  const totalWeeks = weeksInYear(yearWeek.year, locale);
   const isCurrentWeek = weekStart === weekStartOfISO(today, locale);
-  const ordered = [...disciplines].sort(compareDisciplines);
+  const ordered = [...disciplines].sort(compareDisciplines).flatMap((d) => {
+    const set = doneMap.get(d.id) ?? new Set<string>();
+    const { done, target } = weekProgress(d, set, weekStart, locale);
+    return target > 0 ? [{ d, set, done, target }] : [];
+  });
 
   const dayTodosByDate = new Map<
     string,
@@ -141,14 +149,14 @@ async function WeekContent({ params }: PageProps) {
           compact
           value={num(yearWeek.week, locale)}
           outOf={t("ofTotal", {
-            total: num(weeksInYear(yearWeek.year, locale), locale),
+            total: num(totalWeeks, locale),
           })}
           label={yearTitle(yearWeek.year, locale)}
           footer={t("lifeWeek", {
-            n: num(weekIndex ?? 1, locale),
+            n: num(weekIndex, locale),
             total: num(stats.totalWeeks, locale),
           })}
-          ratio={(yearWeek.week / weeksInYear(yearWeek.year, locale)) * 100}
+          ratio={(yearWeek.week / totalWeeks) * 100}
           locale={locale}
         />
 
@@ -174,7 +182,8 @@ async function WeekContent({ params }: PageProps) {
           meta={
             <>
               {weekRangeText}
-              {weekIndex !== null &&
+              {weekIndex > 0 &&
+                weekStart < stats.projectedFinal &&
                 ` · ${t("weekOfLife", { n: num(weekIndex, locale) })}`}
               {" · "}
               {t("weekOfYear", {
@@ -207,9 +216,7 @@ async function WeekContent({ params }: PageProps) {
         ) : (
           <>
             <div className="flex flex-col gap-3 md:hidden">
-              {ordered.map((d) => {
-                const set = doneMap.get(d.id) ?? new Set<string>();
-                const target = weekTarget(d);
+              {ordered.map(({ d, set, done, target }) => {
                 return (
                   <div
                     key={d.id}
@@ -218,7 +225,7 @@ async function WeekContent({ params }: PageProps) {
                   >
                     <div className="mb-2 flex items-center gap-2">
                       <span
-                        className="ring-background size-2.5 shrink-0 rounded-none ring-2"
+                        className="ring-background size-2.5 shrink-0 rounded-full ring-2"
                         style={{ backgroundColor: d.color }}
                       />
                       <DisciplineTitleWithActions id={d.id} title={d.title} />
@@ -227,7 +234,7 @@ async function WeekContent({ params }: PageProps) {
                         data-check-tracker
                         className="text-primary font-mono text-[11px] tabular-nums"
                       >
-                        {num(set.size, locale)}/{num(target, locale)}
+                        {num(done, locale)}/{num(target, locale)}
                       </span>
                     </div>
                     <div className="grid grid-cols-7 gap-1">
@@ -257,12 +264,12 @@ async function WeekContent({ params }: PageProps) {
                                 done={set.has(day)}
                                 color={d.color}
                                 label={d.title}
-                                weekDone={set.size}
+                                weekDone={done}
                                 weekTarget={target}
                               />
                             ) : (
                               <span
-                                className="bg-muted/30 mx-auto block size-[18px] rounded-none opacity-40"
+                                className="bg-muted/30 mx-auto block size-[18px] rounded-[6px] opacity-40"
                                 aria-hidden
                               />
                             )}
@@ -297,9 +304,7 @@ async function WeekContent({ params }: PageProps) {
                   </tr>
                 </thead>
                 <tbody>
-                  {ordered.map((d) => {
-                    const set = doneMap.get(d.id) ?? new Set<string>();
-                    const target = weekTarget(d);
+                  {ordered.map(({ d, set, done, target }) => {
                     return (
                       <tr
                         key={d.id}
@@ -310,18 +315,18 @@ async function WeekContent({ params }: PageProps) {
                           <div className="flex items-center gap-2">
                             <span className="relative flex size-3 shrink-0 items-center justify-center">
                               <span
-                                className="absolute size-3 rounded-none opacity-50 blur-[4px]"
+                                className="absolute size-3 rounded-full opacity-50 blur-[4px]"
                                 style={{ backgroundColor: d.color }}
                               />
                               <span
-                                className="ring-background size-2 rounded-none ring-2"
+                                className="ring-background size-2 rounded-full ring-2"
                                 style={{ backgroundColor: d.color }}
                               />
                             </span>
                             <DisciplineTitleWithActions id={d.id} title={d.title} />
                             <OriginBadge scope={d.scope} />
                           </div>
-                          <span className="text-muted-foreground bg-muted/60 inline-block rounded-none px-1.5 text-[10px]">
+                          <span className="text-muted-foreground bg-muted/60 inline-block rounded-md px-1.5 text-[10px]">
                             {frequencyText(d, locale, tFreq)}
                           </span>
                         </td>
@@ -339,7 +344,7 @@ async function WeekContent({ params }: PageProps) {
                                 future ? (
                                   <span
                                     title={t("notYet")}
-                                    className="bg-muted/30 mx-auto block size-[18px] rounded-none opacity-40"
+                                    className="bg-muted/30 mx-auto block size-[18px] rounded-[6px] opacity-40"
                                     aria-hidden
                                   />
                                 ) : (
@@ -349,13 +354,13 @@ async function WeekContent({ params }: PageProps) {
                                     done={set.has(day)}
                                     color={d.color}
                                     label={d.title}
-                                    weekDone={set.size}
+                                    weekDone={done}
                                     weekTarget={target}
                                     className="mx-auto"
                                   />
                                 )
                               ) : (
-                                <span className="bg-muted/40 mx-auto block size-[18px] rounded-none" />
+                                <span className="bg-muted/40 mx-auto block size-[18px] rounded-[6px]" />
                               )}
                             </td>
                           );
@@ -363,22 +368,20 @@ async function WeekContent({ params }: PageProps) {
                         <td className="py-1">
                           <div className="flex items-center justify-end gap-2">
                             <ProgressRing
-                              value={Math.min(100, (set.size / target) * 100)}
+                              value={(done / target) * 100}
                               size={26}
                               stroke={4}
                               color={d.color}
-                              label={`${d.title}: ${set.size}/${target}`}
+                              label={`${d.title}: ${done}/${target}`}
                               pendingSpinner
                             />
                             <span
                               data-check-tracker
                               className={`font-mono text-[11px] tabular-nums ${
-                                set.size >= target
-                                  ? "text-primary"
-                                  : "text-muted-foreground"
+                                done >= target ? "text-primary" : "text-muted-foreground"
                               }`}
                             >
-                              {num(set.size, locale)}/{num(target, locale)}
+                              {num(done, locale)}/{num(target, locale)}
                             </span>
                           </div>
                         </td>

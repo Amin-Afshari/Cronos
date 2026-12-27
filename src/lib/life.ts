@@ -7,13 +7,14 @@ import {
   toISOFromUTC,
   weekStartOfISO,
 } from "./dates";
+import { calendarPairOfISO } from "./locale-period";
 
 export interface LifeStats {
   /** First day of the birth week (Monday in en, Saturday in fa) — grid cell 0. */
   birthWeekStart: string;
   /** Total cells in the life grid. */
   totalWeeks: number;
-  /** Weeks fully lived (floor). Clamped to [0, totalWeeks]. */
+  /** Calendar weeks reached, including the current week. */
   weeksLived: number;
   weeksRemaining: number;
   /** Remaining time in the active calendar (Jalali for fa, Gregorian otherwise). */
@@ -37,7 +38,12 @@ export function getLifeStats(
 ): LifeStats {
   const birth = toISOFromUTC(birthDate);
   const birthWeekStart = weekStartOfISO(birth, locale);
-  const totalWeeks = Math.max(1, lifespanYears * 52);
+  const projectedFinal = addYearsISO(birth, lifespanYears);
+  // Include both partial calendar weeks, with the final birthday exclusive.
+  const totalWeeks = Math.max(
+    1,
+    Math.ceil(daysBetweenISO(birthWeekStart, projectedFinal) / 7),
+  );
 
   const daysLived = Math.max(0, daysBetweenISO(birth, todayISO));
   const currentWeekIndex = Math.min(
@@ -45,16 +51,15 @@ export function getLifeStats(
     Math.max(0, Math.floor(daysBetweenISO(birthWeekStart, todayISO) / 7)),
   );
   // The current week counts as lived; lived + remaining always equals total.
-  const weeksLived = Math.min(totalWeeks, currentWeekIndex + 1);
+  const weeksLived = todayISO < birth ? 0 : currentWeekIndex + 1;
 
-  const projectedFinal = addYearsISO(birth, lifespanYears);
   const totalDays = Math.max(1, daysBetweenISO(birth, projectedFinal));
   const daysRemaining = Math.max(0, daysBetweenISO(todayISO, projectedFinal));
   const remaining = isFaLocale(locale)
     ? diffJalaliYMD(todayISO, projectedFinal)
     : diffYMD(todayISO, projectedFinal);
 
-  const ageYears = Math.floor(daysLived / 365.2425);
+  const ageYears = lifeYearAt(birth, todayISO, locale) - 1;
 
   return {
     birthWeekStart,
@@ -69,6 +74,16 @@ export function getLifeStats(
     ageYears,
     currentWeekIndex,
   };
+}
+
+/** Ordinal of a selected calendar month, with the birth month counted as one. */
+export function lifeMonthAt(birthISO: string, iso: string, locale: string): number {
+  const birth = calendarPairOfISO(birthISO, locale);
+  const selected = calendarPairOfISO(iso, locale);
+  return Math.max(
+    0,
+    (selected.year - birth.year) * 12 + selected.month - birth.month + 1,
+  );
 }
 
 /**

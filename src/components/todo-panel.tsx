@@ -1,290 +1,219 @@
 "use client";
 
-import { cn } from "cn";
-import { CheckIcon, PlusIcon, Trash2Icon } from "lucide-react";
+import { PlusIcon, Trash2Icon } from "lucide-react";
+import Link from "next/link";
 import { useTranslations } from "next-intl";
-import { useRef, useState, useTransition } from "react";
+import { useOptimistic, useState, useTransition } from "react";
 import { toast } from "sonner";
 import { createTodo, deleteTodo, toggleTodo, updateTodo } from "@/actions/todos";
 import { ClockSpinner } from "@/components/clock-spinner";
 import { InlineEditRow } from "@/components/inline-edit-row";
-import { Empty, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Empty, EmptyTitle } from "@/components/ui/empty";
+import { Input } from "@/components/ui/input";
+import type { TodoKind } from "@/lib/data";
+import type { CardTodo } from "@/lib/period-card-shared";
+import { cn } from "@/lib/utils";
 
-export interface TodoItemData {
-  id: string;
-  title: string;
-  done: boolean;
+interface TodoItem extends CardTodo {
+  origin?: { label: string; href: string };
 }
 
-type RowAction = "toggle" | "remove" | "save";
-
-interface TodoPanelProps {
-  kind: "DAY" | "WEEK" | "MONTH" | "YEAR";
+interface AddTaskProps {
+  kind: TodoKind;
   startDate: string;
-  todos: TodoItemData[];
   placeholder: string;
-  emptyHint?: string;
-  className?: string;
 }
 
-export function TodoPanel({
-  kind,
-  startDate,
-  todos,
-  placeholder,
-  emptyHint,
-  className,
-}: TodoPanelProps) {
-  const t = useTranslations("todoPanel");
-  const tError = useTranslations("errors");
+export function AddTask({ kind, startDate, placeholder }: AddTaskProps) {
   const tCommon = useTranslations("common");
-  const [, startTransition] = useTransition();
-  const inputRef = useRef<HTMLInputElement>(null);
-  const addingRef = useRef(false);
-  const busyIdsRef = useRef(new Set<string>());
+  const error = useTranslations("errors");
+  const [text, setText] = useState("");
+  const [pending, start] = useTransition();
 
-  // Each action owns its pending state: adding never lights up a row button,
-  // and an action on one row never lights up another row or the add button.
-  const [adding, setAdding] = useState(false);
-  const [busyRows, setBusyRows] = useState<Record<string, RowAction>>({});
-
-  function setRowBusy(id: string, action: RowAction | null) {
-    setBusyRows((prev) => {
-      const next = { ...prev };
-      if (action) next[id] = action;
-      else delete next[id];
-      return next;
-    });
-  }
-
-  // Instant local overlays. They are *not* cleared after the server round-trip:
-  // the refresh may land a frame late, and clearing first would flash the row
-  // back to its old state. The overlay is dropped only when the incoming props
-  // already agree with it — or immediately when the action fails.
-  const [localDone, setLocalDone] = useState<Record<string, boolean>>({});
-  const [localGone, setLocalGone] = useState<Set<string>>(new Set());
-  const [localTitles, setLocalTitles] = useState<Record<string, string>>({});
-  const [editingId, setEditingId] = useState<string | null>(null);
-  const [editValue, setEditValue] = useState("");
-
-  const list = todos
-    .filter((todo) => !localGone.has(todo.id))
-    .map((todo) => ({
-      ...todo,
-      done: localDone[todo.id] ?? todo.done,
-      title: localTitles[todo.id] ?? todo.title,
-    }));
-
-  function add() {
-    const input = inputRef.current;
-    const text = input?.value.trim() ?? "";
-    if (!text || !input || addingRef.current) return;
-    // Clear the DOM node directly — the field is uncontrolled, so a server
-    // refresh in the middle of typing can never reset or wipe it.
-    input.value = "";
-    addingRef.current = true;
-    setAdding(true);
-    // The transition is only for React's server-refresh integration; the
-    // visible spinner comes from `adding`, so other buttons stay independent.
-    startTransition(async () => {
+  function submit() {
+    if (pending || !text.trim()) return;
+    start(async () => {
       try {
-        const res = await createTodo(kind, startDate, text);
-        if (!res.ok) {
-          input.value = text;
-          toast.error(tError(res.error));
-        }
-      } finally {
-        addingRef.current = false;
-        setAdding(false);
-      }
-    });
-  }
-
-  function toggle(id: string, done: boolean) {
-    if (busyIdsRef.current.has(id)) return;
-    busyIdsRef.current.add(id);
-    setLocalDone((prev) => ({ ...prev, [id]: done }));
-    setRowBusy(id, "toggle");
-    startTransition(async () => {
-      try {
-        await toggleTodo(id, done);
-      } finally {
-        busyIdsRef.current.delete(id);
-        setRowBusy(id, null);
-      }
-    });
-  }
-
-  function remove(id: string) {
-    if (busyIdsRef.current.has(id)) return;
-    busyIdsRef.current.add(id);
-    setRowBusy(id, "remove");
-    startTransition(async () => {
-      try {
-        await deleteTodo(id);
-        // Keep the row visible with its own spinner until the delete lands.
-        setLocalGone((prev) => new Set(prev).add(id));
-      } finally {
-        busyIdsRef.current.delete(id);
-        setRowBusy(id, null);
-      }
-    });
-  }
-
-  function beginEdit(id: string, current: string) {
-    if (busyIdsRef.current.has(id)) return;
-    setEditingId(id);
-    setEditValue(current);
-  }
-
-  function saveEdit(id: string) {
-    const text = editValue.trim();
-    if (!text || busyIdsRef.current.has(id)) return;
-    busyIdsRef.current.add(id);
-    setLocalTitles((prev) => ({ ...prev, [id]: text }));
-    setEditingId(null);
-    setRowBusy(id, "save");
-    startTransition(async () => {
-      try {
-        const res = await updateTodo(id, text);
-        if (!res.ok) {
-          setLocalTitles((prev) => {
-            const next = { ...prev };
-            delete next[id];
-            return next;
-          });
-          toast.error(tError(res.error));
-        }
-      } finally {
-        busyIdsRef.current.delete(id);
-        setRowBusy(id, null);
+        const result = await createTodo(kind, startDate, text);
+        if (result.ok) setText("");
+        else toast.error(error(result.error));
+      } catch {
+        toast.error(error("generic"));
       }
     });
   }
 
   return (
-    <div className={cn("flex flex-col gap-2", className)}>
-      <ul className="flex flex-col gap-1">
-        {list.length === 0 && emptyHint && (
-          <li>
-            <Empty className="py-4">
-              <EmptyHeader>
-                <EmptyTitle>{emptyHint}</EmptyTitle>
-              </EmptyHeader>
-            </Empty>
-          </li>
-        )}
-        {list.map((todo) => {
-          const action = busyRows[todo.id];
-          const rowBusy = Boolean(action);
-          return (
-            <li
-              key={todo.id}
-              className="group/todo hover:bg-muted/50 flex items-center gap-2 rounded-lg px-1.5 py-1.5 transition-colors"
+    <form
+      className="flex items-center gap-2"
+      onSubmit={(event) => {
+        event.preventDefault();
+        submit();
+      }}
+    >
+      <Input
+        dir="auto"
+        className="h-11 flex-1"
+        value={text}
+        onChange={(e) => setText(e.target.value)}
+        readOnly={pending}
+        autoComplete="off"
+        maxLength={200}
+        placeholder={placeholder}
+        aria-label={placeholder}
+      />
+      <Button
+        type="submit"
+        size="icon-lg"
+        className="size-11"
+        disabled={pending || !text.trim()}
+        aria-label={tCommon("add")}
+      >
+        {pending ? <ClockSpinner size={18} color="currentColor" /> : <PlusIcon />}
+      </Button>
+    </form>
+  );
+}
+
+export function TaskRow({ todo }: { todo: TodoItem }) {
+  const t = useTranslations("todoPanel");
+  const error = useTranslations("errors");
+  const [draft, setDraft] = useState<string | null>(null);
+  const [pending, start] = useTransition();
+  const [done, setDone] = useOptimistic(todo.done);
+  const [removing, setRemoving] = useOptimistic(false);
+
+  function toggle() {
+    start(async () => {
+      setDone(!done);
+      try {
+        if (!(await toggleTodo(todo.id, !done))) toast.error(error("generic"));
+      } catch {
+        toast.error(error("generic"));
+      }
+    });
+  }
+
+  function remove() {
+    start(async () => {
+      setRemoving(true);
+      try {
+        if (!(await deleteTodo(todo.id))) toast.error(error("generic"));
+      } catch {
+        toast.error(error("generic"));
+      }
+    });
+  }
+
+  function save() {
+    if (pending || !draft?.trim()) return;
+    if (draft.trim() === todo.title) return setDraft(null);
+    start(async () => {
+      try {
+        const result = await updateTodo(todo.id, draft);
+        if (result.ok) setDraft(null);
+        else toast.error(error(result.error));
+      } catch {
+        toast.error(error("generic"));
+      }
+    });
+  }
+
+  const titleClass = cn(
+    "min-w-0 flex-1 py-2 text-start text-sm wrap-anywhere transition-colors",
+    done && "text-muted-foreground line-through",
+  );
+  return (
+    <div className="flex min-h-11 min-w-0 flex-1 items-center gap-3" aria-busy={pending}>
+      <Checkbox
+        checked={done}
+        onCheckedChange={toggle}
+        disabled={pending}
+        aria-label={todo.title}
+        className="border-foreground/30 hover:border-primary size-5 rounded-[6px]"
+      />
+      <div className="flex min-w-0 flex-1 items-center gap-2">
+        <InlineEditRow
+          title={todo.title}
+          draft={draft ?? ""}
+          editing={draft !== null}
+          pending={pending}
+          maxLength={200}
+          inputLabel={t("edit")}
+          onDraftChange={setDraft}
+          onSave={save}
+          onCancel={() => setDraft(null)}
+          onEdit={() => setDraft(todo.title)}
+          onDelete={remove}
+          deleteLabel={t("deleteTodo")}
+          editLabel={t("edit")}
+          titleNode={
+            <button
+              type="button"
+              disabled={pending}
+              onClick={toggle}
+              className={titleClass}
             >
-              <button
-                type="button"
-                onClick={() => toggle(todo.id, !todo.done)}
-                disabled={rowBusy}
-                data-check-pending={action === "toggle" || undefined}
-                aria-label={todo.done ? t("markUndone") : t("markDone")}
-                className={cn(
-                  "flex size-6 shrink-0 items-center justify-center rounded-none border transition-all disabled:opacity-50",
-                  todo.done
-                    ? "border-primary bg-primary text-primary-foreground"
-                    : "border-input bg-input/30 hover:border-primary/60",
-                )}
-              >
-                {action === "toggle" ? (
-                  <ClockSpinner size={12} />
-                ) : (
-                  todo.done && <CheckIcon className="size-3.5" />
-                )}
-              </button>
-
-              <InlineEditRow
-                title={todo.title}
-                draft={editValue}
-                editing={editingId === todo.id}
-                pending={action === "save"}
-                editBusy={rowBusy && action !== "save"}
-                maxLength={200}
-                onDraftChange={setEditValue}
-                onSave={() => saveEdit(todo.id)}
-                onCancel={() => setEditingId(null)}
-                onEdit={() => beginEdit(todo.id, todo.title)}
-                onDelete={() => remove(todo.id)}
-                deleteLabel={t("deleteTodo")}
-                editLabel={t("edit")}
-                titleNode={
-                  <button
-                    type="button"
-                    onClick={() => toggle(todo.id, !todo.done)}
-                    disabled={rowBusy}
-                    className={cn(
-                      "min-w-0 flex-1 py-1 text-start text-sm transition-colors disabled:opacity-50",
-                      todo.done
-                        ? "text-muted-foreground line-through"
-                        : "text-foreground",
-                    )}
-                  >
-                    {todo.title}
-                  </button>
-                }
-                deleteNode={
-                  <button
-                    type="button"
-                    onClick={() => remove(todo.id)}
-                    disabled={rowBusy}
-                    aria-label={t("deleteTodo")}
-                    className="text-muted-foreground/70 hover:text-destructive! flex size-8 shrink-0 items-center justify-center rounded-md transition-colors disabled:opacity-40"
-                  >
-                    {action === "remove" ? (
-                      <ClockSpinner size={14} />
-                    ) : (
-                      <Trash2Icon className="size-4" />
-                    )}
-                  </button>
-                }
-              />
-            </li>
-          );
-        })}
-      </ul>
-
-      {/* A plain div, not a form: Enter can never trigger a native reload. */}
-      <div className="flex items-center gap-2">
-        <div className="border-input bg-input/30 focus-within:border-ring flex h-9 flex-1 items-center gap-2 rounded-lg border px-2.5 transition-colors">
-          <PlusIcon className="text-muted-foreground size-4 shrink-0" />
-          <input
-            ref={inputRef}
-            placeholder={placeholder}
-            maxLength={200}
-            autoComplete="off"
-            onKeyDown={(e) => {
-              if (e.key === "Enter") {
-                e.preventDefault();
-                void add();
-              }
-            }}
-            className="placeholder:text-muted-foreground h-full w-full bg-transparent text-sm outline-none"
-          />
-        </div>
-        <button
-          type="button"
-          onClick={() => void add()}
-          disabled={adding}
-          style={adding ? { opacity: 1 } : undefined}
-          aria-label={tCommon("add")}
-          className="bg-primary text-primary-foreground flex size-9 shrink-0 items-center justify-center rounded-lg transition-opacity hover:opacity-80 disabled:opacity-40"
-        >
-          {adding ? (
-            <ClockSpinner size={18} color="var(--primary-foreground)" />
-          ) : (
-            <PlusIcon className="size-4" />
-          )}
-        </button>
+              <bdi>{todo.title}</bdi>
+            </button>
+          }
+          deleteNode={
+            <Button
+              type="button"
+              size="icon"
+              variant="ghost"
+              onClick={remove}
+              disabled={pending}
+              aria-label={`${t("deleteTodo")}: ${todo.title}`}
+              className="text-muted-foreground hover:text-destructive"
+            >
+              {removing ? <ClockSpinner size={14} /> : <Trash2Icon />}
+            </Button>
+          }
+        />
+        {todo.origin ? (
+          <Link href={todo.origin.href} prefetch={false} className="shrink-0">
+            <Badge
+              variant="secondary"
+              className="text-muted-foreground hover:text-primary"
+            >
+              {todo.origin.label}
+            </Badge>
+          </Link>
+        ) : null}
       </div>
+    </div>
+  );
+}
+
+interface TodoPanelProps extends AddTaskProps {
+  todos: TodoItem[];
+  emptyHint?: string;
+  className?: string;
+}
+
+export function TodoPanel({ todos, emptyHint, className, ...input }: TodoPanelProps) {
+  return (
+    <div className={cn("flex flex-col gap-2", className)}>
+      <AddTask key={input.startDate} {...input} />
+      {todos.length ? (
+        <ul className="divide-border/60 divide-y">
+          {todos.map((todo) => (
+            <li key={todo.id} className="hover:bg-muted/50 px-2 transition-colors">
+              <TaskRow todo={todo} />
+            </li>
+          ))}
+        </ul>
+      ) : emptyHint ? (
+        <Empty className="border-0 py-3">
+          <EmptyTitle className="text-muted-foreground font-normal">
+            {emptyHint}
+          </EmptyTitle>
+        </Empty>
+      ) : null}
     </div>
   );
 }

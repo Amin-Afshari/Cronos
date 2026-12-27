@@ -1,9 +1,12 @@
 "use client";
 
-import { useState } from "react";
+import { useLocale, useTranslations } from "next-intl";
+import { useOptimistic } from "react";
 import { DisciplineToggle } from "@/components/discipline-toggle";
 import { ProgressRing } from "@/components/progress-ring";
 import { Empty, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
+import { num } from "@/i18n/format";
+import { cn } from "@/lib/utils";
 
 export interface DayDisciplineRow {
   id: string;
@@ -26,6 +29,7 @@ interface DayDisciplineListProps {
   /** Show the circular weekly progress ring used by the period cards. */
   showProgressBar?: boolean;
   showDescription?: boolean;
+  future?: boolean;
 }
 
 /** The same tappable discipline list on the dashboard, the day page and the home view. */
@@ -35,18 +39,21 @@ export function DayDisciplineList({
   showWeekProgress = false,
   showProgressBar = false,
   showDescription = false,
+  future = false,
 }: DayDisciplineListProps) {
-  // Adjust the weekly bar/counter immediately on a click, instead of waiting
-  // for the server refresh to deliver the new number.
-  const [optimisticDone, setOptimisticDone] = useState<Record<string, boolean>>({});
+  const locale = useLocale();
+  const t = useTranslations("weekPage");
+  const [optimisticDone, setOptimisticDone] = useOptimistic<Record<string, boolean>>({});
 
   return (
-    <ul className="flex flex-col gap-1">
+    <ul className="divide-border/60 divide-y">
       {rows.length === 0 && (
         <li>
-          <Empty className="py-3">
+          <Empty className="bg-muted/30 py-5">
             <EmptyHeader>
-              <EmptyTitle>{emptyLabel}</EmptyTitle>
+              <EmptyTitle className="text-muted-foreground font-normal">
+                {emptyLabel}
+              </EmptyTitle>
             </EmptyHeader>
           </Empty>
         </li>
@@ -64,9 +71,9 @@ export function DayDisciplineList({
 
         return (
           <li
-            key={d.id}
+            key={`${d.date}-${d.id}`}
             data-check-row
-            className="hover:bg-muted/50 flex items-center gap-3 rounded-lg px-2 py-1.5 transition-colors"
+            className="hover:bg-muted/50 relative flex min-h-12 items-center gap-3 px-2 py-2 transition-colors"
           >
             <DisciplineToggle
               disciplineId={d.id}
@@ -74,18 +81,27 @@ export function DayDisciplineList({
               done={d.done}
               color={d.color}
               label={d.title}
+              className="static after:absolute after:inset-0 after:z-10"
+              disabledReason={future && !d.done ? t("notYet") : undefined}
               weekDone={d.weekDone}
               weekTarget={d.weekTarget}
               onOptimisticChange={(next) =>
                 setOptimisticDone((prev) => ({ ...prev, [d.id]: next }))
               }
             />
-            <span className="min-w-0 flex-1 truncate text-sm">{d.title}</span>
-            {showDescription && d.description && (
-              <span className="text-muted-foreground hidden truncate text-[11px] sm:block">
-                {d.description}
-              </span>
-            )}
+            <span
+              className={cn(
+                "min-w-0 flex-1 text-sm wrap-anywhere transition-colors",
+                (clicked ?? d.done) && "text-muted-foreground",
+              )}
+            >
+              <bdi>{d.title}</bdi>
+              {showDescription && d.description && (
+                <span dir="auto" className="text-muted-foreground mt-0.5 block text-xs">
+                  {d.description}
+                </span>
+              )}
+            </span>
             {showProgressBar && d.weekTarget !== undefined && weekDone !== undefined && (
               <ProgressRing
                 value={pct}
@@ -93,12 +109,14 @@ export function DayDisciplineList({
                 stroke={4}
                 color={d.color}
                 label={`${d.title}: ${weekDone}/${d.weekTarget}`}
-                pendingSpinner
               />
             )}
             {showWeekProgress && d.weekTarget !== undefined && weekDone !== undefined && (
-              <span className="text-muted-foreground shrink-0 font-mono text-[10px] tabular-nums">
-                {weekDone}/{d.weekTarget}
+              <span
+                dir="ltr"
+                className="text-muted-foreground shrink-0 font-mono text-xs tabular-nums"
+              >
+                {num(weekDone, locale)}/{num(d.weekTarget, locale)}
               </span>
             )}
           </li>

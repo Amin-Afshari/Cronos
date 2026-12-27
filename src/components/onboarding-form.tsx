@@ -1,6 +1,6 @@
 "use client";
 
-import { CalendarIcon, FlameIcon, UserIcon } from "lucide-react";
+import { ArrowRightIcon } from "lucide-react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { useActionState, useState } from "react";
@@ -8,8 +8,14 @@ import { createProfile } from "@/actions/profile";
 import { ClockSpinner } from "@/components/clock-spinner";
 import { PhoneInput } from "@/components/phone-input";
 import { Button } from "@/components/ui/button";
+import {
+  Field,
+  FieldDescription,
+  FieldError,
+  FieldGroup,
+  FieldLabel,
+} from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 
 type State = { ok: false; error: string } | null;
 
@@ -28,101 +34,119 @@ export function OnboardingForm() {
   const t = useTranslations("onboarding");
   const tError = useTranslations("errors");
   const [state, formAction, pending] = useActionState(submit, null);
+  // A resolved form action resets uncontrolled fields, even on a validation error.
+  const [name, setName] = useState("");
+  const [birthDate, setBirthDate] = useState("");
+  const [lifespan, setLifespan] = useState("80");
   const [phone, setPhone] = useState("");
+  const error = state?.error;
 
   return (
-    <form action={formAction} className="w-full max-w-sm space-y-5">
-      <div className="space-y-2">
-        <Label htmlFor="name" className="text-muted-foreground">
-          {t("callYou")}
-        </Label>
-        <div className="relative">
-          <UserIcon className="text-muted-foreground pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2" />
+    <form action={formAction} aria-busy={pending}>
+      <FieldGroup className="gap-4">
+        <Field>
+          <FieldLabel htmlFor="name">{t("callYou")}</FieldLabel>
           <Input
             id="name"
             name="name"
             required
             maxLength={60}
+            autoComplete="nickname"
+            value={name}
+            onChange={(event) => setName(event.target.value)}
+            aria-invalid={error === "nameMissing"}
             placeholder={t("namePlaceholder")}
-            className="ps-9"
+            className="h-11"
           />
-        </div>
-      </div>
+        </Field>
 
-      <div className="space-y-2">
-        <Label htmlFor="phone" className="text-muted-foreground">
-          {t("phone")}
-        </Label>
-        <PhoneInput id="phone" name="phone" value={phone} onChange={setPhone} />
-        <p className="text-muted-foreground/80 text-xs">{t("phoneHint")}</p>
-      </div>
-
-      <div className="space-y-2">
-        <Label htmlFor="birthDate" className="text-muted-foreground">
-          {t("born")}
-        </Label>
-        <div className="relative">
-          <CalendarIcon className="text-muted-foreground pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2" />
-          <Input id="birthDate" name="birthDate" type="date" required className="ps-9" />
-        </div>
-        <p className="text-muted-foreground/80 text-xs">{t("bornHint")}</p>
-      </div>
-
-      <div className="space-y-2">
-        <Label htmlFor="lifespanYears" className="text-muted-foreground">
-          {t("lifespan")}
-        </Label>
-        <div className="relative">
-          <FlameIcon className="text-muted-foreground pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2" />
+        <Field>
+          <FieldLabel htmlFor="birthDate">{t("born")}</FieldLabel>
           <Input
-            id="lifespanYears"
-            name="lifespanYears"
-            type="number"
-            min={1}
-            max={130}
-            defaultValue={80}
-            className="ps-9"
+            id="birthDate"
+            name="birthDate"
+            type="date"
+            autoComplete="bday"
+            required
+            value={birthDate}
+            onChange={(event) => setBirthDate(event.target.value)}
+            aria-invalid={error === "birthInvalid" || error === "birthFuture"}
+            aria-describedby="birth-hint"
+            className="h-11 tabular-nums"
           />
-        </div>
-        <p className="text-muted-foreground/80 text-xs">{t("lifespanHint")}</p>
-      </div>
+          <FieldDescription id="birth-hint" className="text-[13px]">
+            {t("bornHint")}
+          </FieldDescription>
+        </Field>
 
-      {state?.error && (
-        <div className="space-y-1 text-sm">
-          <p className="text-destructive">{tError(state.error)}</p>
-          {state.error === "phoneTaken" && (
-            <Link
-              href={`/signin?phone=${encodeURIComponent(phone)}`}
-              className="text-primary hover:underline"
-            >
-              {t("signInToAccount")}
-            </Link>
-          )}
-        </div>
-      )}
+        <Field>
+          <div className="flex items-center justify-between gap-3">
+            <FieldLabel htmlFor="lifespanYears">{t("lifespan")}</FieldLabel>
+            <Input
+              id="lifespanYears"
+              name="lifespanYears"
+              type="number"
+              inputMode="numeric"
+              min={1}
+              max={130}
+              required
+              value={lifespan}
+              onChange={(event) => setLifespan(event.target.value)}
+              aria-describedby="lifespan-hint"
+              className="h-11 w-20 shrink-0 text-center tabular-nums"
+            />
+          </div>
+          <FieldDescription id="lifespan-hint" className="text-[13px]">
+            {t("lifespanHint")}
+          </FieldDescription>
+        </Field>
 
-      <p className="text-muted-foreground text-xs">
-        {t("haveAccount")}{" "}
-        <Link href="/signin" className="text-primary hover:underline">
-          {t("signIn")}
-        </Link>
-      </p>
+        <Field>
+          <FieldLabel htmlFor="phone">{t("phone")}</FieldLabel>
+          <PhoneInput
+            value={phone}
+            onChange={setPhone}
+            describedBy="phone-hint"
+            invalid={error === "phoneInvalid" || error === "phoneTaken"}
+            className="h-11"
+          />
+          <FieldDescription id="phone-hint" className="text-[13px]">
+            {t("phoneHint")}
+          </FieldDescription>
+        </Field>
 
-      <Button
-        type="submit"
-        size="lg"
-        className="w-full"
-        disabled={pending}
-        style={pending ? { opacity: 1 } : undefined}
-      >
-        {pending ? (
-          <>
-            <ClockSpinner size={18} color="var(--primary-foreground)" /> {t("saving")}
-          </>
-        ) : (
-          t("begin")
+        {error && (
+          <FieldError>
+            {tError(error)}{" "}
+            {error === "phoneTaken" && (
+              <Link
+                href={`/signin?phone=${encodeURIComponent(phone)}`}
+                className="text-primary focus-visible:outline-primary rounded-sm underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2"
+              >
+                {t("signInToAccount")}
+              </Link>
+            )}
+          </FieldError>
         )}
-      </Button>
+
+        <Button
+          type="submit"
+          size="lg"
+          className="h-11 w-full gap-2 disabled:opacity-90 motion-reduce:transition-none"
+          disabled={pending}
+        >
+          {pending ? (
+            <>
+              <ClockSpinner size={18} color="var(--primary-foreground)" /> {t("saving")}
+            </>
+          ) : (
+            <>
+              {t("begin")}
+              <ArrowRightIcon aria-hidden="true" className="rtl:rotate-180" />
+            </>
+          )}
+        </Button>
+      </FieldGroup>
     </form>
   );
 }

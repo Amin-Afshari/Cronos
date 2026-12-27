@@ -1,5 +1,6 @@
 "use server";
 
+import { isValidISODate } from "@/lib/dates";
 import {
   buildPeriodCard,
   type PeriodCardData,
@@ -13,7 +14,7 @@ export async function loadPeriodCard(
   startDate: string,
   locale: string,
 ): Promise<PeriodCardData | null> {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(startDate)) return null;
+  if (!isValidISODate(startDate)) return null;
   const userId = await getCurrentUserId();
   return buildPeriodCard(userId, kind, startDate, locale);
 }

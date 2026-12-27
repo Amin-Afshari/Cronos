@@ -38,7 +38,7 @@ function cellState(startDate: string, currentStart: string): CellState {
 
 function weekCellClass(state: CellState) {
   return cn(
-    "relative flex size-6 shrink-0 touch-manipulation items-center justify-center rounded-none text-[9px] font-medium tabular-nums transition-[transform,filter,background-color,box-shadow] duration-150 hover:z-10 hover:scale-[1.15] hover:brightness-125 sm:size-7",
+    "relative flex size-6 shrink-0 touch-manipulation items-center justify-center rounded-md text-[9px] font-medium tabular-nums transition-[transform,filter,background-color,box-shadow] duration-150 hover:z-10 hover:scale-[1.15] hover:brightness-125 sm:size-7",
     state === "current" &&
       "bg-primary text-primary-foreground animate-[cronos-current_2.8s_ease-in-out_infinite]",
     state === "past" && "bg-primary/70 text-primary-foreground hover:bg-primary",

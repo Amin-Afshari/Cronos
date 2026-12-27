@@ -1,6 +1,8 @@
 import { revalidatePath } from "next/cache";
+import { cache } from "react";
 import { isFaLocale } from "@/i18n/config";
 import {
+  addDaysISO,
   jalaliMonthStart,
   jalaliParts,
   jalaliYearStart,
@@ -8,6 +10,13 @@ import {
   weekStartOfISO,
   yearStartOfISO,
 } from "./dates";
+import {
+  addLogToMap,
+  compareDisciplines,
+  shouldShowOnDay,
+  weekProgress,
+} from "./disciplines";
+import { calendarPairOfISO } from "./locale-period";
 import { prisma } from "./prisma";
 
 export type PeriodKind = "WEEK" | "MONTH" | "YEAR";
@@ -30,13 +39,24 @@ export async function getActiveDisciplines(userId: string) {
  * day's week, month, or year (a year's disciplines flow into its months and
  * weeks, a month's into its weeks).
  */
-export async function getDisciplinesForDay(userId: string, day: string, locale = "en") {
+export async function getDisciplinesForDay(
+  userId: string,
+  day: string,
+  locale = "en",
+  through = day,
+) {
   const isFa = isFaLocale(locale);
-  const parts = jalaliParts(day);
-  const monthStart = isFa
-    ? jalaliMonthStart(parts.year, parts.month)
-    : monthStartOfISO(day);
-  const yearStart = isFa ? jalaliYearStart(parts.year) : yearStartOfISO(day);
+  // A week can straddle two calendar months or years. Match exact anchors
+  // instead of a date range, which would mix Gregorian and Jalali scopes.
+  const anchors = day === through ? [day] : [day, through];
+  const months = anchors.map((date) => {
+    if (!isFa) return monthStartOfISO(date);
+    const { year, month } = jalaliParts(date);
+    return jalaliMonthStart(year, month);
+  });
+  const years = anchors.map((date) =>
+    isFa ? jalaliYearStart(jalaliParts(date).year) : yearStartOfISO(date),
+  );
 
   return prisma.discipline.findMany({
     where: {
@@ -45,17 +65,46 @@ export async function getDisciplinesForDay(userId: string, day: string, locale =
       OR: [
         { scope: "ALWAYS" },
         { scope: "WEEK", scopeStart: weekStartOfISO(day, locale) },
-        { scope: "MONTH", scopeStart: monthStart },
-        { scope: "YEAR", scopeStart: yearStart },
+        { scope: "MONTH", scopeStart: { in: months } },
+        { scope: "YEAR", scopeStart: { in: years } },
       ],
     },
     orderBy: { createdAt: "asc" },
   });
 }
 
-/** Disciplines in effect during a given week (Mon–Sun). */
+/** Share one weekly log slice across the day page and both dashboard lists. */
+export const getDayRows = cache(async (userId: string, date: string, locale: string) => {
+  const week = weekStartOfISO(date, locale);
+  const [disciplines, logs] = await Promise.all([
+    getDisciplinesForDay(userId, date, locale),
+    getLogsInRange(userId, week, addDaysISO(week, 6)),
+  ]);
+  const byHabit = new Map<string, Set<string>>();
+  for (const log of logs) addLogToMap(byHabit, log.disciplineId, log.date);
+
+  return disciplines.sort(compareDisciplines).flatMap((habit) => {
+    const dates = byHabit.get(habit.id) ?? new Set<string>();
+    if (!shouldShowOnDay(habit, date, dates, locale)) return [];
+    const progress = weekProgress(habit, dates, date, locale);
+    return [
+      {
+        id: habit.id,
+        title: habit.title,
+        color: habit.color,
+        description: habit.description,
+        date,
+        done: dates.has(date),
+        weekDone: progress.done,
+        weekTarget: progress.target,
+      },
+    ];
+  });
+});
+
+/** Include habits starting partway through this week. */
 export function getDisciplinesForWeek(userId: string, weekStart: string, locale = "en") {
-  return getDisciplinesForDay(userId, weekStart, locale);
+  return getDisciplinesForDay(userId, weekStart, locale, addDaysISO(weekStart, 6));
 }
 
 /** Disciplines in effect during a given calendar month. */
@@ -119,12 +168,15 @@ export async function getPeriodNames(
   return new Map(rows.map((r) => [r.startDate, r.name ?? ""]));
 }
 
-export async function getTodos(userId: string, kind: TodoKind, startDate: string) {
-  return prisma.todo.findMany({
-    where: { userId, kind, startDate },
-    orderBy: [{ done: "asc" }, { createdAt: "asc" }],
-  });
-}
+// React cache deduplicates reads within a render, never across requests or users.
+export const getTodos = cache(
+  async (userId: string, kind: TodoKind, startDate: string) => {
+    return prisma.todo.findMany({
+      where: { userId, kind, startDate },
+      orderBy: [{ done: "asc" }, { createdAt: "asc" }],
+    });
+  },
+);
 
 export async function getTodosInRange(
   userId: string,
@@ -146,14 +198,15 @@ export async function getNotes(userId: string, kind: PeriodKind, startDate: stri
 }
 
 /** Discipline logs for an inclusive ISO date range. */
-export async function getLogsInRange(userId: string, from: string, to: string) {
+export const getLogsInRange = cache(async (userId: string, from: string, to: string) => {
   return prisma.disciplineLog.findMany({
     where: {
       discipline: { userId },
       date: { gte: from, lte: to },
     },
+    select: { disciplineId: true, date: true },
   });
-}
+});
 
 /** PeriodMeta rows of one kind anchored between two dates (inclusive). */
 export async function getNamedPeriodsInRange(
@@ -180,19 +233,13 @@ export async function countOpenTodos(userId: string, kind: TodoKind, startDate: 
   return prisma.todo.count({ where: { userId, kind, startDate, done: false } });
 }
 
-function periodParts(iso: string, locale: string) {
-  return isFaLocale(locale)
-    ? jalaliParts(iso)
-    : { year: Number(iso.slice(0, 4)), month: Number(iso.slice(5, 7)) };
-}
-
 /**
  * Anchors are stored as ISO days but read in the active calendar. Revalidate
  * both interpretations so an edit is visible whichever language is active.
  */
 function periodPartsInBothCalendars(iso: string, locale: string) {
-  const primary = periodParts(iso, locale);
-  const secondary = periodParts(iso, isFaLocale(locale) ? "en" : "fa");
+  const primary = calendarPairOfISO(iso, locale);
+  const secondary = calendarPairOfISO(iso, isFaLocale(locale) ? "en" : "fa");
   return primary.year === secondary.year && primary.month === secondary.month
     ? [primary]
     : [primary, secondary];

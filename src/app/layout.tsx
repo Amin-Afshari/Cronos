@@ -6,9 +6,8 @@ import { getTranslations } from "next-intl/server";
 import { Suspense } from "react";
 import { BackgroundClocks } from "@/components/background-clocks";
 import { DirectionSync } from "@/components/direction-sync";
-import { MobileTabBar } from "@/components/mobile-tab-bar";
 import { SiteNav } from "@/components/nav";
-import { ScrollIndicator } from "@/components/scroll-indicator";
+import { NavLinks } from "@/components/nav-links";
 import { TelegramMiniApp } from "@/components/telegram-miniapp";
 import { ToasterHost } from "@/components/toaster-host";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -61,11 +60,12 @@ const iranSans = localFont({
   ],
   variable: "--font-iran",
   display: "swap",
+  preload: false,
 });
 
-const title = "Cronos — The Seasons of Your Life";
+const title = "Cronos — Habits and tasks";
 const description =
-  "Name the seasons of your life. Track disciplines, todos, and experiences across weeks, months, and years — and see the time you have left.";
+  "Track your habits, plan tasks, and keep notes by week, month, or year. Available in English and Persian.";
 
 /** Absolute base URL for social-share metadata. Set NEXT_PUBLIC_SITE_URL on Vercel. */
 const metadataBase = process.env.NEXT_PUBLIC_SITE_URL
@@ -124,14 +124,13 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <Suspense fallback={null}>
           <Providers>
             <SiteNav />
-            <ScrollIndicator />
-            <main className="relative z-10 mx-auto w-full max-w-6xl flex-1 px-4 pb-24 md:pb-8">
+            <main className="relative z-10 mx-auto w-full max-w-6xl flex-1 px-4 pb-4 sm:px-6 md:pb-8">
               {children}
             </main>
-            <div className="relative z-10">
+            <div className="relative z-10 pb-[calc(4rem+env(safe-area-inset-bottom))] md:pb-0">
               <Footer />
             </div>
-            <MobileTabBar />
+            <NavLinks mobile />
             <TelegramMiniApp />
             <DirectionSync />
             <ToasterHost />

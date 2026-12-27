@@ -23,14 +23,17 @@ import {
 import {
   addDaysISO,
   daysBetweenISO,
-  jalaliParts,
-  jalaliYearStart,
-  monthBounds,
+  jalaliMonthStart,
+  monthStartISO,
   todayISO,
   toISOFromUTC,
 } from "@/lib/dates";
 import { lifeYearAt } from "@/lib/life";
-import { isStaleCalendarYear } from "@/lib/locale-period";
+import {
+  calendarPairOfISO,
+  calendarYearStart,
+  isStaleCalendarYear,
+} from "@/lib/locale-period";
 import { getCurrentProfile } from "@/lib/session";
 
 interface PageProps {
@@ -50,7 +53,7 @@ async function YearContent({ params }: PageProps) {
 
   const { year: yearStr } = await params;
   const year = Number(yearStr);
-  if (!Number.isInteger(year) || year < 1 || year > 9999) redirect("/year/current");
+  if (!/^\d{1,4}$/.test(yearStr) || year < 1) redirect("/year/current");
 
   const profile = await getCurrentProfile();
   if (!profile) redirect("/onboarding");
@@ -63,39 +66,27 @@ async function YearContent({ params }: PageProps) {
   ]);
 
   const today = todayISO();
-  const start = locale === "fa" ? jalaliYearStart(year) : `${year}-01-01`;
-  const currentPair =
-    locale === "fa"
-      ? { year: jalaliParts(today).year, month: jalaliParts(today).month }
-      : { year: Number(today.slice(0, 4)), month: Number(today.slice(5, 7)) };
+  const currentPair = calendarPairOfISO(today, locale);
   // A locale switch can leave a Gregorian year in the URL while viewing fa.
   // Send those stale URLs to the canonical year for the current calendar.
   if (isStaleCalendarYear(year, currentPair.year, profile.lifespanYears))
     redirect("/year/current");
 
-  const currentMonthStart = monthBounds(
-    currentPair.year,
-    currentPair.month,
-    locale,
-  ).start;
-  const yearEnd = locale === "fa" ? jalaliYearStart(year + 1) : `${year + 1}-01-01`;
+  const start = calendarYearStart(year, locale);
+  const yearEnd = calendarYearStart(year + 1, locale);
   const totalDays = daysBetweenISO(start, yearEnd);
-  const livedDays = Math.max(0, Math.min(totalDays, daysBetweenISO(start, today)));
+  const livedDays = Math.max(0, Math.min(totalDays, daysBetweenISO(start, today) + 1));
   const birthISO = toISOFromUTC(profile.birthDate);
   // For the year being viewed, use today (exact current age); for other years,
   // use the year's last day so the ordinal reflects that year.
-  const lifeYear = lifeYearAt(
-    birthISO,
-    currentPair.year === year ? today : addDaysISO(yearEnd, -1),
-    locale,
-  );
+  const anchor = currentPair.year === year ? today : addDaysISO(yearEnd, -1);
+  const lifeYear =
+    anchor < birthISO
+      ? 0
+      : Math.min(profile.lifespanYears, lifeYearAt(birthISO, anchor, locale));
 
-  const monthNumbers = Array.from({ length: 12 }, (_, i) => i + 1);
-  const monthStarts = monthNumbers.map((m) =>
-    locale === "fa"
-      ? monthBounds(year, m, locale).start
-      : `${year}-${String(m).padStart(2, "0")}-01`,
-  );
+  const monthStart = locale === "fa" ? jalaliMonthStart : monthStartISO;
+  const monthStarts = Array.from({ length: 12 }, (_, i) => monthStart(year, i + 1));
 
   const [todos, notes, yearName, monthNames, monthOpen, disciplines] = await Promise.all([
     getTodos(profile.id, "YEAR", start),
@@ -125,7 +116,7 @@ async function YearContent({ params }: PageProps) {
             n: num(lifeYear, locale),
             total: num(profile.lifespanYears, locale),
           })}
-          ratio={(livedDays / totalDays) * 100}
+          ratio={(lifeYear / profile.lifespanYears) * 100}
           locale={locale}
         />
 
@@ -207,7 +198,7 @@ async function YearContent({ params }: PageProps) {
             const name = monthNames.get(m) || null;
             const open = openByMonth.get(m) ?? 0;
             const isCurrent = isCurrentYear && currentPair.month === monthIdx;
-            const isPast = m < currentMonthStart;
+            const isPast = m < today;
             return (
               <Link
                 key={m}

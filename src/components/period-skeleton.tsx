@@ -12,7 +12,7 @@ export function PeriodSkeleton({ cards = 2 }: { cards?: number }) {
         <div className="chrono-dial chrono-dial--compact grid place-items-center">
           <ClockSpinner size={104} showLabel />
         </div>
-        <Skeleton className="h-7 w-44 rounded-none" />
+        <Skeleton className="h-7 w-44 rounded-full" />
       </div>
       <div className="flex items-center justify-between gap-3">
         <Skeleton className="h-4 w-24" />

@@ -1,14 +1,20 @@
 "use client";
 
-import { MessageCircleIcon } from "lucide-react";
+import { ExternalLinkIcon, SendIcon } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { useEffect, useState } from "react";
+import { useSyncExternalStore } from "react";
+import { buttonVariants } from "@/components/ui/button";
+import { FieldSeparator } from "@/components/ui/field";
 import "@/lib/telegram-web-app";
 
-const BOT_USERNAME = (process.env.NEXT_PUBLIC_TELEGRAM_BOT_USERNAME ?? "").replace(
-  /^@/,
-  "",
-);
+// Read an already-loaded SDK immediately and handle an async load on slow networks.
+function subscribeToSdk(onLoad: () => void) {
+  const sdk = document.querySelector(
+    'script[src="https://telegram.org/js/telegram-web-app.js"]',
+  );
+  sdk?.addEventListener("load", onLoad);
+  return () => sdk?.removeEventListener("load", onLoad);
+}
 
 /**
  * The Telegram sign-in options.
@@ -18,53 +24,61 @@ const BOT_USERNAME = (process.env.NEXT_PUBLIC_TELEGRAM_BOT_USERNAME ?? "").repla
  * instead. In a normal browser the Mini App deep link and the signed browser
  * link are both offered.
  */
-export function TelegramSignInOptions() {
+export function TelegramSignInOptions({ botUsername }: { botUsername: string }) {
   const t = useTranslations("signin");
-  const [insideTelegram, setInsideTelegram] = useState(false);
-
-  useEffect(() => {
-    // Give the Mini App SDK a moment; it loads asynchronously.
-    const timer = setTimeout(() => {
-      setInsideTelegram(Boolean(window.Telegram?.WebApp?.initData));
-    }, 400);
-    return () => clearTimeout(timer);
-  }, []);
-
-  if (!BOT_USERNAME) return null;
-
-  if (insideTelegram) {
-    return (
-      <div className="border-border/60 bg-muted/30 flex items-center gap-2 border p-4">
-        <MessageCircleIcon className="text-primary size-4 shrink-0" />
-        <p className="text-sm">{t("signingInHint")}</p>
-      </div>
-    );
-  }
+  const insideTelegram = useSyncExternalStore(
+    subscribeToSdk,
+    () => Boolean(window.Telegram?.WebApp?.initData),
+    () => false,
+  );
+  if (!insideTelegram && !botUsername) return null;
 
   return (
-    <div className="border-border/60 bg-muted/30 space-y-3 border p-4">
-      <div className="flex items-center gap-2">
-        <MessageCircleIcon className="text-primary size-4 shrink-0" />
-        <p className="text-sm font-medium">{t("miniAppTitle")}</p>
-      </div>
-      <p className="text-muted-foreground text-xs">{t("miniAppHint")}</p>
-      <a
-        href={`https://t.me/${BOT_USERNAME}?startapp=login`}
-        target="_blank"
-        rel="noopener noreferrer"
-        className="bg-primary text-primary-foreground hover:bg-primary/80 flex h-9 items-center justify-center gap-2 text-sm font-medium transition-colors"
-      >
-        {t("miniAppButton")}
-        <span className="opacity-80">@{BOT_USERNAME}</span>
-      </a>
-      <a
-        href={`https://t.me/${BOT_USERNAME}?start=link`}
-        target="_blank"
-        rel="noopener noreferrer"
-        className="text-primary block text-center text-xs hover:underline"
-      >
-        {t("browserLinkButton")}
-      </a>
-    </div>
+    <>
+      {insideTelegram ? (
+        <p role="status" className="bg-primary/10 flex items-center gap-3 rounded-lg p-3">
+          <SendIcon aria-hidden="true" className="text-primary size-4 shrink-0" />
+          {t("signingInHint")}
+        </p>
+      ) : (
+        <section
+          aria-label={t("miniAppTitle")}
+          className="flex flex-col gap-1 text-center"
+        >
+          <p className="text-muted-foreground mb-2 leading-relaxed text-balance">
+            {t("miniAppHint")}
+          </p>
+          <a
+            href={`https://t.me/${botUsername}?startapp=login`}
+            target="_blank"
+            rel="noopener noreferrer"
+            className={buttonVariants({
+              size: "lg",
+              className:
+                "h-auto min-h-11 gap-2 whitespace-normal motion-reduce:transition-none",
+            })}
+          >
+            <SendIcon aria-hidden="true" />
+            {t("miniAppButton")}
+          </a>
+          <a
+            href={`https://t.me/${botUsername}?start=link`}
+            target="_blank"
+            rel="noopener noreferrer"
+            className={buttonVariants({
+              variant: "link",
+              className:
+                "h-auto min-h-11 whitespace-normal motion-reduce:transition-none",
+            })}
+          >
+            {t("browserLinkButton")}
+            <ExternalLinkIcon aria-hidden="true" className="size-3.5" />
+          </a>
+        </section>
+      )}
+      <FieldSeparator className="[&_[data-slot=field-separator-content]]:bg-card">
+        {t("or")}
+      </FieldSeparator>
+    </>
   );
 }

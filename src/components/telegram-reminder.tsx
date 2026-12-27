@@ -1,16 +1,12 @@
 import { Link2Icon } from "lucide-react";
 import Link from "next/link";
 import { getTranslations } from "next-intl/server";
-import { getCurrentProfile } from "@/lib/session";
 
 /**
  * A quiet nudge for people who have not connected Telegram: without it the
  * account only lives in this browser's cookie and can be lost.
  */
 export async function TelegramReminder() {
-  const profile = await getCurrentProfile();
-  if (!profile || profile.telegramId) return null;
-
   const t = await getTranslations("settings");
   const botUsername = (process.env.NEXT_PUBLIC_TELEGRAM_BOT_USERNAME ?? "").replace(
     /^@/,
@@ -18,7 +14,7 @@ export async function TelegramReminder() {
   );
 
   return (
-    <div className="border-primary/30 bg-primary/5 flex items-center justify-between gap-3 border px-4 py-3">
+    <div className="border-primary/20 bg-primary/5 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-xl border px-4 py-3">
       <div className="flex items-start gap-3">
         <Link2Icon className="text-primary mt-0.5 size-4 shrink-0" />
         <div>

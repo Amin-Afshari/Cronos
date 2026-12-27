@@ -1,41 +1,37 @@
+import { PlusIcon } from "lucide-react";
 import { io } from "next/cache";
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getLocale, getTranslations } from "next-intl/server";
 import { Suspense } from "react";
 import Loading from "@/app/loading";
-import { AllTasksPanel, type ScopedTodo } from "@/components/all-tasks-panel";
 import { DashboardYearCard } from "@/components/dashboard-year-card";
-import {
-  DayDisciplineList,
-  type DayDisciplineRow,
-} from "@/components/day-discipline-list";
+import { DayDisciplineList } from "@/components/day-discipline-list";
+import { AddDisciplineInline } from "@/components/discipline-section";
+import { LiveClock } from "@/components/live-clock";
 import { SectionCard } from "@/components/period-header";
 import { PeriodSummaryCard } from "@/components/period-summary-card";
 import { RemainingHero, TimeAgeStrip } from "@/components/remaining";
 import { TelegramReminder } from "@/components/telegram-reminder";
+import { TodoPanel } from "@/components/todo-panel";
+import { Skeleton } from "@/components/ui/skeleton";
 import { dirFor } from "@/i18n/config";
+import { dayLong, dayNumber, weekdayShort } from "@/i18n/format";
 import { buildDashboardYearData, calendarBoundsForProfile } from "@/lib/dashboard-year";
-import { getDisciplinesForDay, getLogsInRange, getTodos } from "@/lib/data";
+import { getDayRows, getTodos, type TodoKind } from "@/lib/data";
 import {
   addDaysISO,
-  jalaliParts,
-  jalaliYearStart,
   monthBounds,
   todayISO,
   toISOFromUTC,
+  weekdayOfISO,
   weekStartOfISO,
-  yearStartOfISO,
 } from "@/lib/dates";
-import {
-  addLogToMap,
-  compareDisciplines,
-  shouldShowOnDay,
-  weekCompletions,
-  weekTarget,
-} from "@/lib/disciplines";
 import { getLifeStats } from "@/lib/life";
+import { calendarPairOfISO, calendarYearStart } from "@/lib/locale-period";
 import { buildPeriodCard } from "@/lib/period-card";
 import { getCurrentProfile } from "@/lib/session";
+import { cn } from "@/lib/utils";
 
 export default function Page() {
   return (
@@ -45,173 +41,175 @@ export default function Page() {
   );
 }
 
+interface Period {
+  kind: TodoKind;
+  start: string;
+  href: string;
+  label: string;
+}
+
 async function Dashboard() {
   await io();
-
-  const profile = await getCurrentProfile();
-  if (!profile) redirect("/onboarding");
-
-  const locale = await getLocale();
-  const [t, tDisc] = await Promise.all([
+  const [profile, locale, t, habits] = await Promise.all([
+    getCurrentProfile(),
+    getLocale(),
     getTranslations("dashboard"),
     getTranslations("disciplinesUI"),
   ]);
+  if (!profile) redirect("/onboarding");
 
   const today = todayISO();
-  const birthDate = toISOFromUTC(profile.birthDate);
-  const stats = getLifeStats(profile.birthDate, profile.lifespanYears, today, locale);
+  const week = weekStartOfISO(today, locale);
+  const { year, month } = calendarPairOfISO(today, locale);
+  const monthStart = monthBounds(year, month, locale).start;
+  const periods: Period[] = [
+    { kind: "DAY", start: today, href: `/day/${today}`, label: t("scopeDay") },
+    { kind: "WEEK", start: week, href: `/week/${week}`, label: t("scopeWeek") },
+    {
+      kind: "MONTH",
+      start: monthStart,
+      href: `/month/${year}/${month}`,
+      label: t("scopeMonth"),
+    },
+    {
+      kind: "YEAR",
+      start: calendarYearStart(year, locale),
+      href: `/year/${year}`,
+      label: t("scopeYear"),
+    },
+  ];
 
-  const weekStart = weekStartOfISO(today, locale);
-  const currentPair =
-    locale === "fa"
-      ? { year: jalaliParts(today).year, month: jalaliParts(today).month }
-      : { year: Number(today.slice(0, 4)), month: Number(today.slice(5, 7)) };
-  const { start: monthStart } = monthBounds(currentPair.year, currentPair.month, locale);
-  const yearStart =
-    locale === "fa" ? jalaliYearStart(currentPair.year) : yearStartOfISO(today);
-  const { firstYear, lastYear } = calendarBoundsForProfile(
+  // Start the interactive lists first. Summaries reuse their request-scoped reads.
+  const rows = getDayRows(profile.id, today, locale);
+  const tasks = Promise.all(
+    periods.map(async ({ kind, start, label, href }) => {
+      const todos = await getTodos(profile.id, kind, start);
+      return todos.map(({ id, title, done }) => ({
+        id,
+        title,
+        done,
+        origin: { label, href },
+      }));
+    }),
+  );
+  const stats = getLifeStats(profile.birthDate, profile.lifespanYears, today, locale);
+  const bounds = calendarBoundsForProfile(
     profile.birthDate,
     profile.lifespanYears,
     locale,
   );
 
-  const [
-    disciplines,
-    weekLogs,
-    dayTodos,
-    weekTodos,
-    monthTodos,
-    yearTodos,
-    dashboardYear,
-    dayCard,
-    weekCard,
-    monthCard,
-    yearCard,
-  ] = await Promise.all([
-    getDisciplinesForDay(profile.id, today, locale),
-    getLogsInRange(profile.id, weekStart, addDaysISO(weekStart, 6)),
-    getTodos(profile.id, "DAY", today),
-    getTodos(profile.id, "WEEK", weekStart),
-    getTodos(profile.id, "MONTH", monthStart),
-    getTodos(profile.id, "YEAR", yearStart),
-    buildDashboardYearData(profile.id, currentPair.year, locale),
-    buildPeriodCard(profile.id, "DAY", today, locale),
-    buildPeriodCard(profile.id, "WEEK", weekStart, locale),
-    buildPeriodCard(profile.id, "MONTH", monthStart, locale),
-    buildPeriodCard(profile.id, "YEAR", yearStart, locale),
-  ]);
-
-  const doneMap = new Map<string, Set<string>>();
-  for (const log of weekLogs) addLogToMap(doneMap, log.disciplineId, log.date);
-  const noLogs = new Set<string>();
-  const logsFor = (id: string) => doneMap.get(id) ?? noLogs;
-
-  const dayDisciplines: DayDisciplineRow[] = [...disciplines]
-    .sort(compareDisciplines)
-    .filter((d) => shouldShowOnDay(d, today, logsFor(d.id), locale))
-    .map((d) => ({
-      id: d.id,
-      date: today,
-      title: d.title,
-      color: d.color,
-      done: logsFor(d.id).has(today),
-      description: d.description,
-      weekDone: weekCompletions(logsFor(d.id), today, locale),
-      weekTarget: weekTarget(d),
-    }));
-
-  function scopedTodos(
-    todos: Awaited<ReturnType<typeof getTodos>>,
-    kind: ScopedTodo["kind"],
-    href: string,
-  ): ScopedTodo[] {
-    return todos.map((todo) => ({
-      id: todo.id,
-      title: todo.title,
-      done: todo.done,
-      kind,
-      href,
-    }));
-  }
-
-  const kindOrder: Record<ScopedTodo["kind"], number> = {
-    DAY: 0,
-    WEEK: 1,
-    MONTH: 2,
-    YEAR: 3,
-  };
-  const allTasks = [
-    ...scopedTodos(dayTodos, "DAY", `/day/${today}`),
-    ...scopedTodos(weekTodos, "WEEK", `/week/${weekStart}`),
-    ...scopedTodos(
-      monthTodos,
-      "MONTH",
-      `/month/${currentPair.year}/${currentPair.month}`,
-    ),
-    ...scopedTodos(yearTodos, "YEAR", `/year/${currentPair.year}`),
-  ].sort(
-    (a, b) => Number(a.done) - Number(b.done) || kindOrder[a.kind] - kindOrder[b.kind],
-  );
-
   return (
-    <div
-      dir={dirFor(locale)}
-      className="flex flex-col gap-6 py-8"
-      suppressHydrationWarning
-    >
-      <TimeAgeStrip birthDate={birthDate} locale={locale} />
+    <div dir={dirFor(locale)} className="flex flex-col gap-5 py-6 sm:gap-6 sm:py-9">
+      <header className="flex flex-col gap-5">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h1 className="font-heading text-3xl font-medium sm:text-4xl">
+            {dayLong(today, locale)}
+          </h1>
+          <LiveClock label={t("liveNow")} />
+        </div>
+        <nav
+          aria-label={t("currentWeek")}
+          className="bg-card/70 ring-border grid grid-cols-7 gap-1 rounded-xl p-1.5 ring-1"
+        >
+          {Array.from({ length: 7 }, (_, i) => addDaysISO(week, i)).map((date) => (
+            <Link
+              key={date}
+              href={`/day/${date}`}
+              prefetch={false}
+              aria-current={date === today ? "date" : undefined}
+              aria-label={dayLong(date, locale)}
+              className={cn(
+                "flex flex-col items-center gap-1 rounded-lg py-2 text-xs transition-colors",
+                date === today
+                  ? "bg-primary text-primary-foreground"
+                  : "text-muted-foreground hover:bg-accent hover:text-foreground",
+              )}
+            >
+              {weekdayShort(weekdayOfISO(date), locale)}
+              <span
+                className={cn(
+                  "text-lg font-semibold tabular-nums",
+                  date !== today && "text-foreground",
+                )}
+              >
+                {dayNumber(date, locale)}
+              </span>
+            </Link>
+          ))}
+        </nav>
+      </header>
 
-      <TelegramReminder />
-
-      <SectionCard title={t("todaysDisciplines")}>
-        <DayDisciplineList
-          rows={dayDisciplines}
-          emptyLabel={tDisc("emptyDay")}
-          showDescription
-          showWeekProgress
-          showProgressBar
-        />
-      </SectionCard>
-
-      <SectionCard title={t("allTasks")} description={t("allTasksHint")}>
-        <AllTasksPanel tasks={allTasks} emptyLabel={t("allTasksEmpty")} />
-      </SectionCard>
-
-      <div className="grid gap-4 lg:grid-cols-2">
-        <PeriodSummaryCard kind="DAY" locale={locale} initialData={dayCard} delay={90} />
-        <PeriodSummaryCard
-          kind="WEEK"
-          locale={locale}
-          initialData={weekCard}
-          delay={160}
-        />
+      <div className="grid gap-5 lg:grid-cols-2">
+        <SectionCard title={t("todaysDisciplines")} contentClassName="space-y-3">
+          <Suspense fallback={<Skeleton className="h-24" />}>
+            {rows.then((items) => (
+              <DayDisciplineList
+                rows={items}
+                emptyLabel={habits("emptyDay")}
+                showDescription
+                showWeekProgress
+                showProgressBar
+              />
+            ))}
+          </Suspense>
+          <details className="group">
+            <summary className="text-primary hover:bg-primary/10 flex min-h-11 w-fit items-center gap-2 rounded-lg px-2 text-sm font-medium">
+              <PlusIcon className="size-4 transition-transform group-open:rotate-45" />
+              {habits("addForWeek")}
+            </summary>
+            <AddDisciplineInline
+              scope="WEEK"
+              scopeStart={week}
+              placeholder={habits("addForWeek")}
+            />
+          </details>
+        </SectionCard>
+        <SectionCard title={t("allTasks")} description={t("allTasksHint")}>
+          <Suspense fallback={<Skeleton className="h-24" />}>
+            {tasks.then((groups) => (
+              <TodoPanel
+                kind="DAY"
+                startDate={today}
+                todos={groups.flat().sort((a, b) => Number(a.done) - Number(b.done))}
+                placeholder={t("quickTask")}
+                emptyHint={t("allTasksEmpty")}
+              />
+            ))}
+          </Suspense>
+        </SectionCard>
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-2">
-        <PeriodSummaryCard
-          kind="MONTH"
-          locale={locale}
-          initialData={monthCard}
-          delay={220}
-        />
-        <PeriodSummaryCard
-          kind="YEAR"
-          locale={locale}
-          initialData={yearCard}
-          delay={280}
-        />
+      {!profile.telegramId && <TelegramReminder />}
+      <div className="grid gap-5 lg:grid-cols-2">
+        {periods.map(({ kind, start }) => (
+          <Suspense key={`${locale}-${kind}`} fallback={<Skeleton className="h-40" />}>
+            {buildPeriodCard(profile.id, kind, start, locale).then((data) => (
+              <PeriodSummaryCard
+                kind={kind}
+                locale={locale}
+                today={today}
+                initialData={data}
+              />
+            ))}
+          </Suspense>
+        ))}
       </div>
-
-      <RemainingHero stats={stats} name={profile.name} locale={locale} />
-
-      <DashboardYearCard
-        locale={locale}
-        currentWeekStart={weekStart}
-        currentMonthStart={monthStart}
-        firstYear={firstYear}
-        lastYear={lastYear}
-        initialData={dashboardYear}
-      />
+      <Suspense fallback={<Skeleton className="h-60" />}>
+        {buildDashboardYearData(profile.id, year, locale).then((data) => (
+          <DashboardYearCard
+            locale={locale}
+            currentWeekStart={week}
+            currentMonthStart={monthStart}
+            {...bounds}
+            initialData={data}
+          />
+        ))}
+      </Suspense>
+      <div className="border-border flex flex-col gap-4 border-t pt-6">
+        <TimeAgeStrip birthDate={toISOFromUTC(profile.birthDate)} locale={locale} />
+        <RemainingHero stats={stats} name={profile.name} locale={locale} />
+      </div>
     </div>
   );
 }

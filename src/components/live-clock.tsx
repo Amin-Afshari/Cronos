@@ -23,15 +23,10 @@ export function LiveClock({ label }: { label: string }) {
   }, [locale]);
 
   return (
-    <div
-      dir="ltr"
-      className="border-border/60 bg-card/60 inline-flex items-center gap-2 rounded-none border px-2.5 py-1 backdrop-blur-sm"
-    >
-      <span className="bg-primary size-1.5 shrink-0 animate-[cronos-breathe_1.8s_ease-in-out_infinite] rounded-none shadow-[0_0_8px_2px_oklch(0.8_0.125_82_/_55%)]" />
-      <span className="text-muted-foreground text-[9px] tracking-[0.18em] uppercase">
-        {label}
-      </span>
-      <span className="text-primary font-mono text-[11px] tracking-wider tabular-nums">
+    <div className="inline-flex items-center gap-2 text-sm">
+      <span className="bg-primary size-1.5 shrink-0 rounded-full" />
+      <span className="text-muted-foreground">{label}</span>
+      <span dir="ltr" className="text-primary font-mono tabular-nums">
         {time}
       </span>
     </div>

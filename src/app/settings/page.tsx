@@ -105,7 +105,7 @@ async function SettingsContent({
               )}
             </div>
             <span
-              className={`mt-1 size-2.5 shrink-0 rounded-none ${
+              className={`mt-1 size-2.5 shrink-0 rounded-full ${
                 profile.telegramId ? "bg-primary" : "bg-muted-foreground/30"
               }`}
               aria-hidden

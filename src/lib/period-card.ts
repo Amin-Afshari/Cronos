@@ -1,6 +1,6 @@
 import { dayLong, monthLabel, weekRange, yearTitle } from "@/i18n/format";
 import {
-  getDisciplinesForDay,
+  getDayRows,
   getDisciplinesForMonth,
   getDisciplinesForWeek,
   getDisciplinesForYear,
@@ -11,24 +11,19 @@ import {
 import {
   addDaysISO,
   daysBetweenISO,
-  jalaliParts,
-  jalaliYearStart,
   monthBounds,
+  weekdayOfISO,
   weekStartOfISO,
 } from "@/lib/dates";
 import {
   addLogToMap,
   compareDisciplines,
   type DisciplineData,
-  shouldShowOnDay,
+  weekProgress,
   weekTarget,
 } from "@/lib/disciplines";
-import {
-  type CardTodo,
-  isFaLocale,
-  type PeriodCardData,
-  type PeriodCardKind,
-} from "@/lib/period-card-shared";
+import { calendarPairOfISO, calendarYearStart } from "@/lib/locale-period";
+import type { CardTodo, PeriodCardData, PeriodCardKind } from "@/lib/period-card-shared";
 
 export type {
   CardTodo,
@@ -37,25 +32,16 @@ export type {
   SummaryDiscipline,
 } from "@/lib/period-card-shared";
 
-function periodPair(iso: string, locale: string): { year: number; month: number } {
-  if (isFaLocale(locale)) {
-    const p = jalaliParts(iso);
-    return { year: p.year, month: p.month };
-  }
-  return { year: Number(iso.slice(0, 4)), month: Number(iso.slice(5, 7)) };
-}
-
-function yearStartOf(year: number, locale: string): string {
-  return isFaLocale(locale) ? jalaliYearStart(year) : `${year}-01-01`;
-}
-
 /** Expected completions for a discipline across an arbitrary number of days. */
-export function targetForPeriod(d: DisciplineData, days: number): number {
+function targetForPeriod(d: DisciplineData, start: string, days: number): number {
   switch (d.frequency) {
-    case "WEEKDAYS":
-      return Math.max(1, Math.round((days * d.weekdays.length) / 7));
+    case "WEEKDAYS": {
+      const first = weekdayOfISO(start);
+      const extra = d.weekdays.filter((day) => (day - first + 7) % 7 < days % 7);
+      return Math.floor(days / 7) * d.weekdays.length + extra.length;
+    }
     case "PER_WEEK":
-      return Math.max(1, Math.ceil(days / 7) * Math.min(6, d.timesPerWeek ?? 3));
+      return Math.floor(days / 7) * weekTarget(d) + Math.min(days % 7, weekTarget(d));
     default:
       return Math.max(1, days);
   }
@@ -83,18 +69,10 @@ export async function buildPeriodCard(
 ): Promise<PeriodCardData> {
   switch (kind) {
     case "DAY": {
-      const weekStart = weekStartOfISO(startDate, locale);
-      const [disciplines, weekLogs, todos] = await Promise.all([
-        getDisciplinesForDay(profileId, startDate, locale),
-        getLogsInRange(profileId, weekStart, addDaysISO(weekStart, 6)),
+      const [rows, todos] = await Promise.all([
+        getDayRows(profileId, startDate, locale),
         getTodos(profileId, "DAY", startDate),
       ]);
-      const done = new Set<string>();
-      const weekDone = new Map<string, number>();
-      for (const log of weekLogs) {
-        weekDone.set(log.disciplineId, (weekDone.get(log.disciplineId) ?? 0) + 1);
-        if (log.date === startDate) done.add(log.disciplineId);
-      }
       const label = dayLong(startDate, locale);
       return {
         startDate,
@@ -102,20 +80,17 @@ export async function buildPeriodCard(
         title: label,
         label,
         name: null,
-        disciplines: [...disciplines]
-          .sort(compareDisciplines)
-          .filter((d) => shouldShowOnDay(d, startDate, done, locale))
-          .map((d) => ({
-            id: d.id,
-            title: d.title,
-            color: d.color,
-            done: 0,
-            target: 0,
-            date: startDate,
-            dayDone: done.has(d.id),
-            weekDone: weekDone.get(d.id) ?? 0,
-            weekTarget: weekTarget(d),
-          })),
+        disciplines: rows.map((d) => ({
+          id: d.id,
+          title: d.title,
+          color: d.color,
+          done: 0,
+          target: 0,
+          date: startDate,
+          dayDone: d.done,
+          weekDone: d.weekDone,
+          weekTarget: d.weekTarget,
+        })),
         tasks: todoRows(todos),
         openTodos: todos.filter((todo) => !todo.done).length,
       };
@@ -137,19 +112,23 @@ export async function buildPeriodCard(
         title: name ? `${name} (${label})` : label,
         label,
         name,
-        disciplines: [...disciplines].sort(compareDisciplines).map((d) => ({
-          id: d.id,
-          title: d.title,
-          color: d.color,
-          done: done.get(d.id)?.size ?? 0,
-          target: weekTarget(d),
-        })),
+        disciplines: disciplines.sort(compareDisciplines).flatMap((d) => {
+          const progress = weekProgress(
+            d,
+            done.get(d.id) ?? new Set(),
+            weekStart,
+            locale,
+          );
+          return progress.target
+            ? [{ id: d.id, title: d.title, color: d.color, ...progress }]
+            : [];
+        }),
         tasks: todoRows(todos),
         openTodos: todos.filter((todo) => !todo.done).length,
       };
     }
     case "MONTH": {
-      const { year, month } = periodPair(startDate, locale);
+      const { year, month } = calendarPairOfISO(startDate, locale);
       const { start, next } = monthBounds(year, month, locale);
       const [disciplines, logs, todos, name] = await Promise.all([
         getDisciplinesForMonth(profileId, start, locale),
@@ -171,16 +150,16 @@ export async function buildPeriodCard(
           title: d.title,
           color: d.color,
           done: done.get(d.id)?.size ?? 0,
-          target: targetForPeriod(d, days),
+          target: targetForPeriod(d, start, days),
         })),
         tasks: todoRows(todos),
         openTodos: todos.filter((todo) => !todo.done).length,
       };
     }
     case "YEAR": {
-      const year = periodPair(startDate, locale).year;
-      const start = yearStartOf(year, locale);
-      const end = yearStartOf(year + 1, locale);
+      const year = calendarPairOfISO(startDate, locale).year;
+      const start = calendarYearStart(year, locale);
+      const end = calendarYearStart(year + 1, locale);
       const [disciplines, logs, todos, name] = await Promise.all([
         getDisciplinesForYear(profileId, start),
         getLogsInRange(profileId, start, addDaysISO(end, -1)),
@@ -201,7 +180,7 @@ export async function buildPeriodCard(
           title: d.title,
           color: d.color,
           done: done.get(d.id)?.size ?? 0,
-          target: targetForPeriod(d, days),
+          target: targetForPeriod(d, start, days),
         })),
         tasks: todoRows(todos),
         openTodos: todos.filter((todo) => !todo.done).length,

@@ -1,76 +1,73 @@
 "use client";
 
-import { cn } from "cn";
-import { HouseIcon, SettingsIcon } from "lucide-react";
+import {
+  CalendarDaysIcon,
+  CalendarIcon,
+  CalendarRangeIcon,
+  HouseIcon,
+  SettingsIcon,
+  SunIcon,
+} from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useTranslations } from "next-intl";
+import { cn } from "@/lib/utils";
 
-interface NavLinksProps {
-  labels: {
-    home: string;
-    today: string;
-    week: string;
-    month: string;
-    year: string;
-    settings: string;
-  };
-}
+const links = [
+  { href: "/", label: "home", icon: HouseIcon },
+  { href: "/day/current", label: "today", icon: SunIcon },
+  { href: "/week/current", label: "week", icon: CalendarRangeIcon },
+  { href: "/month/current", label: "month", icon: CalendarIcon },
+  { href: "/year/current", label: "year", icon: CalendarDaysIcon },
+  { href: "/settings", label: "settings", icon: SettingsIcon },
+] as const;
 
-/** Desktop navigation with an active marker reminiscent of a clock dial. */
-export function NavLinks({ labels }: NavLinksProps) {
-  const pathname = usePathname();
-  const links = [
-    { href: "/day/current", prefix: "/day", label: labels.today },
-    { href: "/week/current", prefix: "/week", label: labels.week },
-    { href: "/month/current", prefix: "/month", label: labels.month },
-    { href: "/year/current", prefix: "/year", label: labels.year },
-  ];
+export function NavLinks({ mobile = false }: { mobile?: boolean }) {
+  const t = useTranslations("nav");
+  const path = usePathname();
+  if (path === "/onboarding" || path === "/signin" || path.startsWith("/link/"))
+    return null;
 
   return (
-    <nav className="hidden items-center gap-1 text-sm md:flex">
-      <Link
-        href="/"
-        aria-label={labels.home}
-        prefetch={false}
-        className={cn(
-          "flex size-8 items-center justify-center rounded-lg transition-colors",
-          pathname === "/"
-            ? "nav-link-active text-primary"
-            : "text-muted-foreground hover:bg-muted hover:text-foreground",
-        )}
+    <nav
+      aria-label={t("navigation")}
+      className={
+        mobile
+          ? "border-border bg-background/95 fixed inset-x-0 bottom-0 z-40 border-t px-1 pt-1 pb-[max(4px,env(safe-area-inset-bottom))] backdrop-blur-md md:hidden"
+          : "hidden md:block"
+      }
+    >
+      <div
+        className={
+          mobile ? "mx-auto grid max-w-lg grid-cols-6" : "flex items-center gap-1"
+        }
       >
-        <HouseIcon className="size-4" />
-      </Link>
-      {links.map((link) => {
-        const active = pathname.startsWith(link.prefix);
-        return (
-          <Link
-            key={link.href}
-            href={link.href}
-            prefetch={false}
-            className={cn(
-              "rounded-lg px-2.5 py-1.5 transition-colors",
-              active
-                ? "nav-link-active text-primary"
-                : "text-muted-foreground hover:bg-muted hover:text-foreground",
-            )}
-          >
-            {link.label}
-          </Link>
-        );
-      })}
-      <Link
-        href="/settings"
-        aria-label={labels.settings}
-        className={cn(
-          "flex size-8 items-center justify-center rounded-lg transition-colors",
-          pathname.startsWith("/settings")
-            ? "nav-link-active text-primary"
-            : "text-muted-foreground hover:bg-muted hover:text-foreground",
-        )}
-      >
-        <SettingsIcon className="size-4" />
-      </Link>
+        {links.map(({ href, label, icon: Icon }) => {
+          const current = href.split("/")[1] === path.split("/")[1];
+          const iconOnly = label === "home" || label === "settings";
+          return (
+            <Link
+              key={href}
+              href={href}
+              prefetch={false}
+              aria-current={current ? "page" : undefined}
+              aria-label={t(label)}
+              className={cn(
+                "flex items-center justify-center rounded-lg font-medium transition-colors",
+                mobile
+                  ? "min-h-14 min-w-0 flex-col gap-1 text-[11px]"
+                  : "h-10 px-3 text-sm",
+                current
+                  ? "nav-link-active text-primary"
+                  : "text-muted-foreground hover:bg-muted hover:text-foreground",
+              )}
+            >
+              {(mobile || iconOnly) && <Icon aria-hidden className="size-[18px]" />}
+              {(mobile || !iconOnly) && t(label)}
+            </Link>
+          );
+        })}
+      </div>
     </nav>
   );
 }
