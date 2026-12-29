@@ -179,6 +179,13 @@ html[lang="fa"] .brand-word {
   opacity: 1;
 }
 
+/* A week-strip swipe hint at its "release to switch week" point. */
+.week-swipe-hint[data-armed="true"] {
+  background-color: var(--primary);
+  border-color: transparent;
+  color: var(--primary-foreground);
+}
+
 .cronos-loader {
   display: inline-flex;
   flex: none;
