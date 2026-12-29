@@ -287,7 +287,7 @@ export function DashboardDayBoard({
             className="week-swipe-hint bg-card/95 border-border text-muted-foreground pointer-events-none absolute top-1/2 left-1 z-10 flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-semibold whitespace-nowrap tabular-nums"
             style={{ opacity: 0, transform: "translateY(-50%) scale(0.6)" }}
           >
-            <ChevronRightIcon className="size-3" />
+            <ChevronLeftIcon className="size-3" />
             {weekNumberTitle(leftHintWeek, locale)}
           </span>
           <span
@@ -297,7 +297,7 @@ export function DashboardDayBoard({
             style={{ opacity: 0, transform: "translateY(-50%) scale(0.6)" }}
           >
             {weekNumberTitle(rightHintWeek, locale)}
-            <ChevronLeftIcon className="size-3" />
+            <ChevronRightIcon className="size-3" />
           </span>
           {pendingHint && (
             <span
