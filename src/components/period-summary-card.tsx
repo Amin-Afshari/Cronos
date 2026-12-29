@@ -5,7 +5,6 @@ import { motion, useReducedMotion } from "motion/react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { type CSSProperties, useEffect, useRef, useState } from "react";
-import { loadPeriodCard } from "@/actions/period-card";
 import { DayDisciplineList } from "@/components/day-discipline-list";
 import { PeriodNameForm } from "@/components/period-name-form";
 import { ProgressRing } from "@/components/progress-ring";
@@ -19,11 +18,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { Empty, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
-import {
-  type PeriodCardData,
-  type PeriodCardKind,
-  shiftCardStart,
-} from "@/lib/period-card-shared";
+import type { PeriodCardData, PeriodCardKind } from "@/lib/period-card-shared";
 
 /** A distinct top-of-card accent so the four periods read as separate sections. */
 const ACCENTS: Record<PeriodCardKind, string> = {
@@ -68,7 +63,12 @@ interface PeriodSummaryCardProps {
   kind: PeriodCardKind;
   locale: string;
   today: string;
-  initialData: PeriodCardData;
+  /** The period currently on screen; the dashboard board fetches and owns it. */
+  data: PeriodCardData;
+  /** True while the board is fetching this or another card. */
+  busy?: boolean;
+  /** Ask the board to move this period by one step, in either direction. */
+  onShift: (delta: number) => void;
   delay?: number;
 }
 
@@ -77,84 +77,43 @@ function isFa(locale: string): boolean {
 }
 
 /**
- * One card shape for every period on the dashboard. Prev/next swap this
- * card's data in place through a server action, so the page never navigates.
+ * One card shape for every period on the dashboard. The board above owns the
+ * data: prev/next (and every other day/week picker on the page) swap it in
+ * place through a server action, so the page never navigates.
  */
 export function PeriodSummaryCard({
   kind,
   locale,
   today,
-  initialData,
+  data,
+  busy = false,
+  onShift,
   delay = 0,
 }: PeriodSummaryCardProps) {
   const t = useTranslations("dashboard");
   const tCommon = useTranslations("common");
   const tDisc = useTranslations("disciplinesUI");
-  const [data, setData] = useState(initialData);
-  const [busy, setBusy] = useState(false);
   const [slideX, setSlideX] = useState(0);
   const [enterMotion, setEnterMotion] = useState(false);
   const reduceMotion = useReducedMotion();
-  const busyRef = useRef(false);
-  const lastInitial = useRef(initialData);
-  const lastLocale = useRef(locale);
-  const generation = useRef(0);
+  const lastStart = useRef(data.startDate);
   const labels = LABELS[kind];
 
-  // A mutation revalidates "/" and sends fresh props. Apply them to the period
-  // currently on screen, or refetch silently if the user browsed elsewhere.
-  // On a locale switch the anchor in state belongs to the old calendar, so
-  // adopt the server's new period instead of reinterpreting the old anchor.
+  // When the board adopts a new period, slide it in from the side it came from.
   useEffect(() => {
-    if (locale !== lastLocale.current) {
-      lastLocale.current = locale;
-      lastInitial.current = initialData;
-      generation.current += 1;
-      setData(initialData);
-      return;
-    }
-    if (initialData === lastInitial.current) return;
-    lastInitial.current = initialData;
-    if (busyRef.current) return;
-    if (initialData.startDate === data.startDate) {
-      setData(initialData);
-      return;
-    }
-    const token = generation.current;
-    void loadPeriodCard(kind, data.startDate, locale).then((fresh) => {
-      if (fresh && token === generation.current) setData(fresh);
-    });
-  }, [initialData, data.startDate, kind, locale]);
-
-  async function move(delta: number) {
-    if (busyRef.current) return;
-    busyRef.current = true;
-    setBusy(true);
-
-    const nextStart = shiftCardStart(kind, data.startDate, delta, locale);
-    const token = generation.current;
-    try {
-      // Keep the exit fade visible for a beat even on a warm cache.
-      const [fresh] = await Promise.all([
-        loadPeriodCard(kind, nextStart, locale),
-        new Promise((resolve) => setTimeout(resolve, 110)),
-      ]);
-      if (!fresh || token !== generation.current) return;
-      const direction = isFa(locale) ? -1 : 1;
-      setSlideX((delta > 0 ? 1 : -1) * direction * 20);
-      setEnterMotion(true);
-      setData(fresh);
-    } finally {
-      busyRef.current = false;
-      setBusy(false);
-    }
-  }
+    if (data.startDate === lastStart.current) return;
+    const forward = data.startDate > lastStart.current;
+    lastStart.current = data.startDate;
+    const direction = isFa(locale) ? -1 : 1;
+    setSlideX((forward ? 1 : -1) * direction * 20);
+    setEnterMotion(true);
+  }, [data.startDate, locale]);
 
   const description =
     kind === "DAY"
       ? t("todaysDisciplines")
       : kind === "WEEK"
-        ? `${t("currentWeek")} · ${data.label}`
+        ? (data.name ?? t("currentWeek"))
         : `${t("openGoals", { count: data.openTodos })} · ${t(
             kind === "MONTH" ? "monthCardHint" : "yearCardHint",
           )}`;
@@ -209,6 +168,12 @@ export function PeriodSummaryCard({
               >
                 <CardTitle className="font-heading truncate text-xl">
                   {data.title}
+                  {kind === "WEEK" && (
+                    <span className="text-muted-foreground text-sm font-normal">
+                      {" "}
+                      ({data.label})
+                    </span>
+                  )}
                 </CardTitle>
               </Link>
               {(data.disciplines.length > 0 || data.tasks.length > 0) && (
@@ -238,7 +203,7 @@ export function PeriodSummaryCard({
             <div className="flex items-center justify-between gap-2 text-[11px]">
               <button
                 type="button"
-                onClick={() => void move(-1)}
+                onClick={() => onShift(-1)}
                 disabled={busy}
                 aria-label={tCommon("prev")}
                 className="text-muted-foreground hover:text-primary inline-flex items-center gap-1 transition-colors disabled:opacity-50"
@@ -248,7 +213,7 @@ export function PeriodSummaryCard({
               </button>
               <button
                 type="button"
-                onClick={() => void move(1)}
+                onClick={() => onShift(1)}
                 disabled={busy}
                 aria-label={tCommon("next")}
                 className="text-muted-foreground hover:text-primary inline-flex items-center gap-1 transition-colors disabled:opacity-50"

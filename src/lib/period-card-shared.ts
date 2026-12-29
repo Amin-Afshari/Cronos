@@ -19,6 +19,8 @@ export interface SummaryDiscipline {
   /** Only set for the day card, where each habit is toggled in place. */
   date?: string;
   dayDone?: boolean;
+  /** Habit note, shown by the day lists on the dashboard. */
+  description?: string | null;
   /** Weekly progress of a day-card discipline, used to celebrate completion. */
   weekDone?: number;
   weekTarget?: number;
@@ -43,6 +45,9 @@ export interface PeriodCardData {
   tasks: CardTodo[];
   openTodos: number;
 }
+
+/** The four dashboard cards together, keyed by kind. */
+export type DashboardBoardCards = Record<PeriodCardKind, PeriodCardData>;
 
 /** Move a card's canonical anchor by one period, in either direction. */
 export function shiftCardStart(

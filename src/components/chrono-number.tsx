@@ -118,8 +118,10 @@ export function ChronoNumber({
             style={
               {
                 strokeDasharray: `${PROGRESS_LEN}`,
-                strokeDashoffset: `${PROGRESS_LEN}`,
-                "--ring-offset": `${offset}`,
+                strokeDashoffset: `${offset}`,
+                // The fill animation sweeps from an empty ring (full dash
+                // length) to the target offset held in strokeDashoffset above.
+                "--ring-length": `${PROGRESS_LEN}`,
                 transform: "rotate(-90deg)",
                 transformOrigin: "50px 50px",
                 filter:

@@ -2,7 +2,7 @@
 
 import { PlusIcon, Trash2Icon } from "lucide-react";
 import Link from "next/link";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { useOptimistic, useState, useTransition } from "react";
 import { toast } from "sonner";
 import { createTodo, deleteTodo, toggleTodo, updateTodo } from "@/actions/todos";
@@ -13,6 +13,7 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Empty, EmptyTitle } from "@/components/ui/empty";
 import { Input } from "@/components/ui/input";
+import { dirFor } from "@/i18n/config";
 import type { TodoKind } from "@/lib/data";
 import type { CardTodo } from "@/lib/period-card-shared";
 import { cn } from "@/lib/utils";
@@ -29,6 +30,7 @@ interface AddTaskProps {
 
 export function AddTask({ kind, startDate, placeholder }: AddTaskProps) {
   const tCommon = useTranslations("common");
+  const locale = useLocale();
   const error = useTranslations("errors");
   const [text, setText] = useState("");
   const [pending, start] = useTransition();
@@ -46,6 +48,11 @@ export function AddTask({ kind, startDate, placeholder }: AddTaskProps) {
     });
   }
 
+  // While the field is empty, dir=auto can fall back to LTR and left-align a
+  // RTL placeholder. Follow the locale direction until there is a value whose
+  // own script can drive the auto direction.
+  const direction = text.trim() ? "auto" : dirFor(locale);
+
   return (
     <form
       className="flex items-center gap-2"
@@ -55,7 +62,7 @@ export function AddTask({ kind, startDate, placeholder }: AddTaskProps) {
       }}
     >
       <Input
-        dir="auto"
+        dir={direction}
         className="h-11 flex-1"
         value={text}
         onChange={(e) => setText(e.target.value)}

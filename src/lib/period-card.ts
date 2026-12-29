@@ -1,4 +1,10 @@
-import { dayLong, monthLabel, weekRange, yearTitle } from "@/i18n/format";
+import {
+  dayLong,
+  monthLabel,
+  weekNumberTitle,
+  weekRange,
+  yearTitle,
+} from "@/i18n/format";
 import {
   getDayRows,
   getDisciplinesForMonth,
@@ -13,6 +19,7 @@ import {
   daysBetweenISO,
   monthBounds,
   weekdayOfISO,
+  weekOfYearInfo,
   weekStartOfISO,
 } from "@/lib/dates";
 import {
@@ -23,10 +30,16 @@ import {
   weekTarget,
 } from "@/lib/disciplines";
 import { calendarPairOfISO, calendarYearStart } from "@/lib/locale-period";
-import type { CardTodo, PeriodCardData, PeriodCardKind } from "@/lib/period-card-shared";
+import type {
+  CardTodo,
+  DashboardBoardCards,
+  PeriodCardData,
+  PeriodCardKind,
+} from "@/lib/period-card-shared";
 
 export type {
   CardTodo,
+  DashboardBoardCards,
   PeriodCardData,
   PeriodCardKind,
   SummaryDiscipline,
@@ -87,6 +100,7 @@ export async function buildPeriodCard(
           done: 0,
           target: 0,
           date: startDate,
+          description: d.description,
           dayDone: d.done,
           weekDone: d.weekDone,
           weekTarget: d.weekTarget,
@@ -106,10 +120,13 @@ export async function buildPeriodCard(
       ]);
       const done = logMap(logs);
       const label = weekRange(weekStart, locale);
+      // The week number is the card's title; the from–to range renders next
+      // to it, smaller, in parentheses.
+      const title = weekNumberTitle(weekOfYearInfo(weekStart, locale).week, locale);
       return {
         startDate: weekStart,
         href: `/week/${weekStart}`,
-        title: name ? `${name} (${label})` : label,
+        title,
         label,
         name,
         disciplines: disciplines.sort(compareDisciplines).flatMap((d) => {
@@ -187,4 +204,21 @@ export async function buildPeriodCard(
       };
     }
   }
+}
+
+/** The four dashboard cards for one selected day, anchored to its calendar week/month/year. */
+export async function buildDashboardBoard(
+  profileId: string,
+  day: string,
+  locale: string,
+): Promise<DashboardBoardCards> {
+  const week = weekStartOfISO(day, locale);
+  const { year, month } = calendarPairOfISO(day, locale);
+  const [DAY, WEEK, MONTH, YEAR] = await Promise.all([
+    buildPeriodCard(profileId, "DAY", day, locale),
+    buildPeriodCard(profileId, "WEEK", week, locale),
+    buildPeriodCard(profileId, "MONTH", monthBounds(year, month, locale).start, locale),
+    buildPeriodCard(profileId, "YEAR", calendarYearStart(year, locale), locale),
+  ]);
+  return { DAY, WEEK, MONTH, YEAR };
 }

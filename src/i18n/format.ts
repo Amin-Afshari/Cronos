@@ -149,6 +149,13 @@ export function yearTitle(year: number, locale: string): string {
   return localeOf(locale) === "fa" ? yearNumber(year, locale) : String(year);
 }
 
+/** Card title for one week of its year: "Week 47" / "هفته ۴۷". */
+export function weekNumberTitle(week: number, locale: string): string {
+  return localeOf(locale) === "fa"
+    ? `هفته ${num(week, locale)}`
+    : `Week ${num(week, locale)}`;
+}
+
 /** Day-of-month number for calendar cells: 23 / ۲ (Jalali day). */
 export function dayNumber(iso: string, locale: string): string {
   if (localeOf(locale) === "fa") {

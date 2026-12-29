@@ -131,11 +131,13 @@ export function ProgressRing({
           style={
             {
               strokeDasharray: `${circumference}`,
-              strokeDashoffset: `${circumference}`,
+              strokeDashoffset: `${offset}`,
               animationDelay: `${delay}ms`,
               transform: "rotate(-90deg)",
               transformOrigin: `${size / 2}px ${size / 2}px`,
-              "--ring-offset": `${offset}`,
+              // The fill animation sweeps from an empty ring (full dash
+              // length) to the target offset held in strokeDashoffset above.
+              "--ring-length": `${circumference}`,
               filter:
                 "drop-shadow(0 0 5px color-mix(in oklab, var(--primary) 35%, transparent))",
             } as CSSProperties
